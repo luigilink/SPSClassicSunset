@@ -27,12 +27,7 @@
     $lines.Add("  Tenant:       $($Plan.TenantName) ($($Plan.TenantDomain))")
     $lines.Add("  App name:     $($Plan.ApplicationName)")
     $lines.Add('  Kind:         Interactive: a person signs in to run the tool, and there is no certificate and no key to keep.')
-    if ($Plan.SignIn -eq 'DeviceCode') {
-        $lines.Add('  Sign-in:      a device code is shown, for a machine without a browser: it is entered on another device, once to sign in and once more for the consent.')
-    }
-    else {
-        $lines.Add('  Sign-in:      a browser window opens, once to sign in and once more for the consent.')
-    }
+    $lines.Add("  Sign-in:      a browser window opens on $($Plan.TenantDomain), once to sign in and once more for the consent. Sign in with an account of that tenant.")
 
     $lines.Add('  Permissions:  Delegated, read-only permissions are requested, each with what the tool uses it for:')
     foreach ($permission in $Plan.Permissions) {

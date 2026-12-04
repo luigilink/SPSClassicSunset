@@ -12,7 +12,7 @@
            for, and the roles that create the app and give the consent. -WhatIf stops here: nothing is asked and nothing is created.
         3. A person types the name of the tenant (see Confirm-SPSSunsetAppRegistration). An input that is redirected stops the function before it
            asks.
-        4. The app is registered by PnP.PowerShell (see Register-SPSSunsetEntraApp): it signs in (a browser window, or a device code), stops when an
+        4. The app is registered by PnP.PowerShell (see Register-SPSSunsetEntraApp): it signs in (a browser window, to the domain of the tenant that was typed), stops when an
            app of that name exists, creates the app and runs the consent. A failure is told with what became of the app and what to do (see
            Format-SPSSunsetAppFailure).
         5. The lines to paste in the settings file are shown.
@@ -27,9 +27,6 @@
 
         .PARAMETER ApplicationName
         The name of the app. Default: SPSClassicSunset.
-
-        .PARAMETER DeviceLogin
-        Signs in with a device code, for a machine without a browser.
 
         .EXAMPLE
         Register-SPSSunsetApp -TenantName contoso -WhatIf
@@ -47,16 +44,12 @@
 
         [Parameter()]
         [System.String]
-        $ApplicationName = 'SPSClassicSunset',
-
-        [Parameter()]
-        [System.Management.Automation.SwitchParameter]
-        $DeviceLogin
+        $ApplicationName = 'SPSClassicSunset'
     )
 
     Assert-SPSSunsetAppTarget -TenantName $TenantName -ApplicationName $ApplicationName
 
-    $plan = Get-SPSSunsetAppPlan -TenantName $TenantName -ApplicationName $ApplicationName -DeviceLogin:$DeviceLogin
+    $plan = Get-SPSSunsetAppPlan -TenantName $TenantName -ApplicationName $ApplicationName
     foreach ($line in Format-SPSSunsetAppPlan -Plan $plan) {
         Write-Information -MessageData $line
     }

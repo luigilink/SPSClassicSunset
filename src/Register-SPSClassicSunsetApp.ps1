@@ -12,7 +12,7 @@
     1. It shows the plan: the tenant, the name of the app, each permission with what the tool uses it for, and the roles that create the app and give the
        consent. With -WhatIf it stops there, and nothing is asked or created.
     2. A person types the name of the tenant. A tenant of Microsoft is refused.
-    3. PnP.PowerShell signs in (a browser window, or a device code), stops when an app of that name exists, creates the app and runs the consent.
+    3. PnP.PowerShell signs in (a browser window, to the domain of the tenant that was typed), stops when an app of that name exists, creates the app and runs the consent.
     4. It shows the lines for the settings file.
 
     The app is the kind that a person signs in with: delegated, read-only permissions, no certificate and no key to keep. No permission lets the tool change
@@ -21,14 +21,14 @@
     Its exit code is 0 when the app was registered (or with -WhatIf), and 1 on any error, after a message that says what was and was not created and what to do.
     The script writes what it did as information (shown by default; -InformationAction SilentlyContinue hides it).
 
+    A browser window is needed: the sign-in with a device code is not offered, because it is not tied to the tenant that was typed (the account that signs in
+    decides where the app is created). On a machine without a browser, register the app by hand (see the App-Registration page of the wiki).
+
     .PARAMETER TenantName
     The name of your tenant: contoso for contoso.sharepoint.com.
 
     .PARAMETER ApplicationName
     The name of the app in Microsoft Entra ID. Default: SPSClassicSunset.
-
-    .PARAMETER DeviceLogin
-    Signs in with a device code instead of a browser window, for a machine that has no browser.
 
     .EXAMPLE
     pwsh ./src/Register-SPSClassicSunsetApp.ps1 -TenantName contoso -WhatIf
@@ -45,11 +45,7 @@ param
 
     [Parameter()]
     [System.String]
-    $ApplicationName,
-
-    [Parameter()]
-    [System.Management.Automation.SwitchParameter]
-    $DeviceLogin
+    $ApplicationName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,7 +64,7 @@ try {
 
     # Only what the person gave is passed on, so that the defaults are the module's.
     $arguments = @{ InformationAction = $informationAction }
-    foreach ($name in 'TenantName', 'ApplicationName', 'DeviceLogin') {
+    foreach ($name in 'TenantName', 'ApplicationName') {
         if ($PSBoundParameters.ContainsKey($name)) {
             $arguments[$name] = $PSBoundParameters[$name]
         }

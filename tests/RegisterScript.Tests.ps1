@@ -18,10 +18,10 @@ Describe 'Register-SPSClassicSunsetApp.ps1' {
             @(Get-Content -LiteralPath $script:Script | Where-Object { $_ -match '^#Requires' }) | Should -Be @('#Requires -Version 7.4')
         }
 
-        It 'has three parameters of its own, and -WhatIf: there is no kind, no certificate and no folder to give' {
+        It 'has two parameters of its own, and -WhatIf: there is no kind, no certificate, no folder and no device code to give' {
             $names = @((Get-Command -Name $script:Script).Parameters.Keys | Where-Object { $_ -notin [System.Management.Automation.Cmdlet]::CommonParameters -and $_ -notin [System.Management.Automation.Cmdlet]::OptionalCommonParameters })
 
-            $names | Should -Be @('TenantName', 'ApplicationName', 'DeviceLogin')
+            $names | Should -Be @('TenantName', 'ApplicationName')
             (Get-Command -Name $script:Script).Parameters.Keys | Should -Contain 'WhatIf'
         }
 
@@ -35,7 +35,7 @@ Describe 'Register-SPSClassicSunsetApp.ps1' {
             $help = Get-Help -Name $script:Script -Full
 
             $help.Synopsis | Should -Not -BeNullOrEmpty
-            foreach ($name in 'TenantName', 'ApplicationName', 'DeviceLogin') {
+            foreach ($name in 'TenantName', 'ApplicationName') {
                 (@($help.parameters.parameter | Where-Object { $_.name -eq $name }).description.Text -join '') | Should -Not -BeNullOrEmpty -Because $name
             }
 
@@ -52,11 +52,17 @@ Describe 'Register-SPSClassicSunsetApp.ps1' {
             $result.Output | Should -Not -BeLike '*Type the name of the tenant*'
         }
 
-        It 'shows the plan for a name of app and a device code' {
-            $result = Invoke-RegisterScript -Argument '-TenantName', 'contoso', '-ApplicationName', 'My.App', '-DeviceLogin', '-WhatIf'
+        It 'shows the plan for a name of app, with a browser window on the domain of the tenant' {
+            $result = Invoke-RegisterScript -Argument '-TenantName', 'contoso', '-ApplicationName', 'My.App', '-WhatIf'
 
             $result.ExitCode | Should -Be 0
-            $result.Output | Should -BeLike '*App name:     My.App*a device code is shown*'
+            $result.Output | Should -BeLike '*App name:     My.App*a browser window opens on contoso.onmicrosoft.com*'
+        }
+
+        It 'does not offer a device code: -DeviceLogin is not a parameter' {
+            $null = & $script:Pwsh -NoProfile -NonInteractive -File $script:Script -TenantName contoso -DeviceLogin -WhatIf 2>&1
+
+            $LASTEXITCODE | Should -Not -Be 0
         }
 
         It 'refuses a Microsoft tenant, in any case, with exit 1 and before it shows a plan: <Tenant>' -ForEach @(@{ Tenant = 'microsoft' }, @{ Tenant = 'MICROSOFTONLINE' }) {

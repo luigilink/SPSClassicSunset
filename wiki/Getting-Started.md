@@ -31,7 +31,7 @@ pwsh ./src/Register-SPSClassicSunsetApp.ps1 -TenantName contoso
 
 - The permissions are **read-only and delegated** (`Reports.Read.All` and `User.Read.All` of Microsoft Graph). The tool does not call Graph yet: today it reads the report that you export, so the app is not needed to run the Inventory phase.
 - Roles: a user who may register applications creates the app, and an Application Administrator, a Cloud Application Administrator, a Privileged Role Administrator or a Global Administrator gives the consent. The person who runs the tool needs a role that may read the reports (for example Reports Reader or Global Reader).
-- It needs PnP.PowerShell 3 or later (`Install-Module -Name PnP.PowerShell -Scope CurrentUser`).
+- It needs PnP.PowerShell 3 or later (`Install-Module -Name PnP.PowerShell -Scope CurrentUser`) and a browser: sign in with an account of the tenant. The sign-in with a device code is not offered, because it is not tied to the tenant that you typed; on a machine without a browser, run the script elsewhere or register the app by hand.
 
 ## The inventory file
 

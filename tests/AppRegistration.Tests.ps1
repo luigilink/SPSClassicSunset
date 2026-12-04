@@ -25,9 +25,9 @@
 '@
 
     function script:New-Plan {
-        param([string]$Tenant = 'contoso', [string]$Name = 'SPSClassicSunset', [switch]$DeviceLogin)
+        param([string]$Tenant = 'contoso', [string]$Name = 'SPSClassicSunset')
 
-        & $script:Module { param($t, $n, $d) Get-SPSSunsetAppPlan -TenantName $t -ApplicationName $n -DeviceLogin:$d } $Tenant $Name $DeviceLogin
+        & $script:Module { param($t, $n) Get-SPSSunsetAppPlan -TenantName $t -ApplicationName $n } $Tenant $Name
     }
 }
 
@@ -166,9 +166,8 @@ Describe 'Get-SPSSunsetAppPlan and Format-SPSSunsetAppPlan' {
         }
     }
 
-    It 'signs in with a browser, or with a device code when it is asked to' {
+    It 'signs in with a browser window, which goes to the domain of the tenant: there is no other sign-in' {
         (New-Plan).SignIn | Should -BeExactly 'Browser'
-        (New-Plan -DeviceLogin).SignIn | Should -BeExactly 'DeviceCode'
     }
 
     It 'plans the permissions of the table' {
@@ -193,8 +192,14 @@ Describe 'Get-SPSSunsetAppPlan and Format-SPSSunsetAppPlan' {
         $text | Should -BeLike '*Grant admin consent*'
     }
 
-    It 'says that a device code is used when it is asked to' {
-        (@(& $script:Module { param($p) Format-SPSSunsetAppPlan -Plan $p } (New-Plan -DeviceLogin)) -join "`n") | Should -BeLike '*a device code is shown*'
+    It 'says that a browser window opens on the domain of the tenant, and that an account of that tenant signs in' {
+        (@(& $script:Module { param($p) Format-SPSSunsetAppPlan -Plan $p } (New-Plan)) -join "`n") | Should -BeLike '*Sign-in:      a browser window opens on contoso.onmicrosoft.com*Sign in with an account of that tenant*'
+    }
+
+    It 'does not offer a device code, which is not tied to the tenant that was typed' {
+        (@(& $script:Module { param($p) Format-SPSSunsetAppPlan -Plan $p } (New-Plan)) -join "`n") | Should -Not -BeLike '*device code*'
+        (& $script:Module { (Get-Command Get-SPSSunsetAppPlan).Parameters.Keys }) | Should -Not -Contain 'DeviceLogin'
+        (& $script:Module { (Get-Command Register-SPSSunsetApp).Parameters.Keys }) | Should -Not -Contain 'DeviceLogin'
     }
 }
 
@@ -285,7 +290,7 @@ Describe 'Register-SPSSunsetEntraApp, the adapter that changes the tenant' {
     BeforeEach {
         Install-Stub -Stub @{
             'Assert-SPSSunsetPnPModule'                    = '$script:StubLog.Add("module")'
-            'Register-PnPEntraIDAppForInteractiveLogin'    = ('param([string]$ApplicationName, [string]$Tenant, [string[]]$GraphDelegatePermissions, [switch]$DeviceLogin) $script:StubLog.Add(("register {0}|{1}|{2}|{3}" -f $ApplicationName, $Tenant, ($GraphDelegatePermissions -join ","), $DeviceLogin.IsPresent)); ' + $script:Record)
+            'Register-PnPEntraIDAppForInteractiveLogin'    = ('param([string]$ApplicationName, [string]$Tenant, [string[]]$GraphDelegatePermissions, [switch]$DeviceLogin) $script:StubLog.Add(("register {0}|{1}|{2}|{3}" -f $ApplicationName, $Tenant, ($GraphDelegatePermissions -join ","), (($PSBoundParameters.Keys | Where-Object { $_ -ne "ErrorAction" } | Sort-Object) -join ","))); ' + $script:Record)
         }
     }
 
@@ -300,13 +305,30 @@ Describe 'Register-SPSSunsetEntraApp, the adapter that changes the tenant' {
     It 'sends the cmdlet exactly the plan of the tool: the name, the domain and the two permissions' {
         $null = & $script:Module { param($p) Register-SPSSunsetEntraApp -Plan $p } (New-Plan -Tenant 'Contoso' -Name 'My.App')
 
-        Get-StubLog | Should -Be @('module', 'register My.App|contoso.onmicrosoft.com|Reports.Read.All,User.Read.All|False')
+        @(Get-StubLog) | Should -Be @('module', 'register My.App|contoso.onmicrosoft.com|Reports.Read.All,User.Read.All|ApplicationName,GraphDelegatePermissions,Tenant')
     }
 
-    It 'signs in with a device code when the plan says so' {
-        $null = & $script:Module { param($p) Register-SPSSunsetEntraApp -Plan $p } (New-Plan -DeviceLogin)
+    It 'never gives the cmdlet a device login: only the name, the domain and the permissions go to it' {
+        $null = & $script:Module { param($p) Register-SPSSunsetEntraApp -Plan $p } (New-Plan)
 
-        (@(Get-StubLog))[1] | Should -BeLike '*|True'
+        (@(Get-StubLog))[1] | Should -Not -BeLike '*DeviceLogin*'
+    }
+
+    It 'refuses a plan whose sign-in is not Browser, and calls nothing, whatever the rest of the plan: <Written>' -ForEach @(
+        @{ Written = 'DeviceCode' }, @{ Written = 'DeviceCod' }, @{ Written = 'browser' }, @{ Written = 'Browse' }, @{ Written = '' }, @{ Written = $null }, @{ Written = "Browser$([char]0x200B)" }
+    ) {
+        $plan = New-Plan
+        $plan.SignIn = $Written
+
+        { & $script:Module { param($p) Register-SPSSunsetEntraApp -Plan $p } $plan } | Should -Throw -ExpectedMessage '*sign-in of the plan is*the only one that the tool uses is Browser*nothing was registered*'
+        Get-StubLog | Should -HaveCount 0
+    }
+
+    It 'writes a sign-in that is not Browser so that a hidden character can be read' {
+        $plan = New-Plan
+        $plan.SignIn = "Browser$([char]0x200B)"
+
+        { & $script:Module { param($p) Register-SPSSunsetEntraApp -Plan $p } $plan } | Should -Throw -ExpectedMessage '*Browser\u200B*'
     }
 
     It 'does not register anything with -WhatIf' {
@@ -461,14 +483,13 @@ Describe 'Register-SPSSunsetApp' {
         { & $script:Module { Register-SPSSunsetApp -TenantName 'contoso' -InformationAction SilentlyContinue } } | Should -Throw -ExpectedMessage "*gave nothing back*sign-in was cancelled*look for an app named 'SPSClassicSunset'*"
     }
 
-    It 'uses the name that it is given, and the device code when it is asked to' {
-        $log = @()
-        Install-Stub -Stub @{ 'Register-PnPEntraIDAppForInteractiveLogin' = ('param([string]$ApplicationName, [switch]$DeviceLogin) $script:StubLog.Add("register $ApplicationName $($DeviceLogin.IsPresent)"); ' + $script:Record) }
+    It 'uses the name that it is given' {
+        Install-Stub -Stub @{ 'Register-PnPEntraIDAppForInteractiveLogin' = ('param([string]$ApplicationName) $script:StubLog.Add("register $ApplicationName"); ' + $script:Record) }
 
-        $result = & $script:Module { Register-SPSSunsetApp -TenantName 'contoso' -ApplicationName 'Other.Name' -DeviceLogin -InformationAction SilentlyContinue }
+        $result = & $script:Module { Register-SPSSunsetApp -TenantName 'contoso' -ApplicationName 'Other.Name' -InformationAction SilentlyContinue }
 
         $result.ApplicationName | Should -BeExactly 'Other.Name'
-        Get-StubLog | Should -Contain 'register Other.Name True'
+        Get-StubLog | Should -Contain 'register Other.Name'
     }
 }
 

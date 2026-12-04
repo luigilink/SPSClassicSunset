@@ -5,7 +5,7 @@
 
         .DESCRIPTION
         One operation, with the cmdlet of PnP.PowerShell for an app that a person signs in with: Register-PnPEntraIDAppForInteractiveLogin, with
-        delegated permissions and no certificate. It signs in by itself (a browser window, or a device code), asks Microsoft Graph whether an app of
+        delegated permissions and no certificate. It signs in by itself (a browser window, which goes to the domain of the tenant), asks Microsoft Graph whether an app of
         that name exists and stops if it does, creates the app, and runs the consent. The target is checked first (see Assert-SPSSunsetAppTarget):
         never a tenant that the tool refuses.
 
@@ -34,7 +34,13 @@
 
     Assert-SPSSunsetAppTarget -TenantName $Plan.TenantName -ApplicationName $Plan.ApplicationName
 
-    $canonical = Get-SPSSunsetAppPlan -TenantName $Plan.TenantName -ApplicationName $Plan.ApplicationName -DeviceLogin:([System.String]::Equals("$($Plan.SignIn)", 'DeviceCode', [System.StringComparison]::Ordinal))
+    # The only sign-in is the browser one, which goes to the domain of the tenant: a value that is anything else (a device code, which is not tied to the
+    # tenant that was typed, or a misspelling) fails here, and is never rebuilt as the browser one.
+    if (-not [System.String]::Equals("$($Plan.SignIn)", 'Browser', [System.StringComparison]::Ordinal)) {
+        throw "The sign-in of the plan is '$(ConvertTo-SPSSunsetVisibleText -Text "$($Plan.SignIn)" -AsciiOnly)', and the only one that the tool uses is Browser (a window that goes to the domain of the tenant): nothing was registered."
+    }
+
+    $canonical = Get-SPSSunsetAppPlan -TenantName $Plan.TenantName -ApplicationName $Plan.ApplicationName
     $given = @($Plan.Permissions | ForEach-Object { "$($_.Resource)|$($_.Name)|$($_.Type)" } | Sort-Object)
     $expected = @($canonical.Permissions | ForEach-Object { "$($_.Resource)|$($_.Name)|$($_.Type)" } | Sort-Object)
     if (-not [System.String]::Equals("$($Plan.TenantDomain)", $canonical.TenantDomain, [System.StringComparison]::Ordinal) -or -not [System.String]::Equals("$($Plan.Kind)", 'Interactive', [System.StringComparison]::Ordinal) -or ($given -join ',') -ne ($expected -join ',')) {
@@ -53,10 +59,6 @@
         Tenant                   = $Plan.TenantDomain
         GraphDelegatePermissions = [string[]]@($Plan.Permissions | Where-Object { $_.Resource -eq 'Graph' } | ForEach-Object { $_.Name })
     }
-    if ($Plan.SignIn -eq 'DeviceCode') {
-        $arguments['DeviceLogin'] = $true
-    }
-
     try {
         $output = @(Register-PnPEntraIDAppForInteractiveLogin @arguments -ErrorAction Stop 3>$null 4>$null 5>$null 6>$null)
     }
