@@ -1,6 +1,6 @@
 ﻿@{
     RootModule        = 'SPSClassicSunset.Common.psm1'
-    ModuleVersion     = '0.0.0'
+    ModuleVersion     = '0.1.0'
     GUID              = 'd182be4f-0612-430d-b51f-9c1c30d5ad04'
     Author            = 'Jean-Cyril DROUHIN'
     CompanyName       = 'luigilink'

@@ -2,7 +2,7 @@
 
 SPSClassicSunset is a PowerShell tool (PnP.PowerShell) that inventories the classic sites of a SharePoint Online tenant, finds their owners and last activity, and prepares their retirement: a prioritized list, an HTML dashboard and the notification of the owners.
 
-> **Pre-release, under construction.** There is no release yet. Use the tool on a non-production tenant only.
+> **Pre-release.** 0.1.0 reads the usage report that you export and writes the inventory; the checks through the tenant come next. Use the tool on a non-production tenant until a real run has been validated.
 
 ## Safeguards
 
