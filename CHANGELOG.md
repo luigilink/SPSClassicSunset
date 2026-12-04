@@ -5,6 +5,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The registration script stopped with "PnP.PowerShell 0.0 3.4.1 is loaded, and the tool needs version 3.0.0 or later" on a machine that had PnP.PowerShell
+  3.4.1 (found on the first live run, before anything was changed in the tenant). `Import-Module -PassThru` gives two modules: PnP.PowerShell and a
+  helper module that it brings, `RegisterPnPAssemblyResolver` (version 0.0), and the check read the versions of both as one. The check now reads the
+  modules that are loaded under the name `PnP.PowerShell` after the import, and takes the highest version. The tests give the check the modules that a
+  machine can have (none, too old, recent enough, the helper first or last, nothing loaded after the import).
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
