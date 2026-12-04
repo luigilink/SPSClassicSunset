@@ -29,9 +29,26 @@ pwsh ./src/Register-SPSClassicSunsetApp.ps1 -TenantName contoso -WhatIf   # the 
 pwsh ./src/Register-SPSClassicSunsetApp.ps1 -TenantName contoso
 ```
 
-- The permissions are **read-only and delegated** (`Reports.Read.All` and `User.Read.All` of Microsoft Graph). The tool does not call Graph yet: today it reads the report that you export, so the app is not needed to run the Inventory phase.
+- The permissions are **read-only and delegated** (`Reports.Read.All` and `User.Read.All` of Microsoft Graph). The app is needed only to **verify the owners** (the setting `VerifyOwners`, below): without it the Inventory phase reads the report that you export and signs in nowhere.
 - Roles: a user who may register applications creates the app, and an Application Administrator, a Cloud Application Administrator, a Privileged Role Administrator or a Global Administrator gives the consent. The person who runs the tool needs a role that may read the reports (for example Reports Reader or Global Reader).
 - It needs PnP.PowerShell 3 or later (`Install-Module -Name PnP.PowerShell -Scope CurrentUser`) and a browser: sign in with an account of the tenant. The sign-in with a device code is not offered, because it is not tied to the tenant that you typed; on a machine without a browser, run the script elsewhere or register the app by hand.
+
+## Verify the owners through Microsoft Graph
+
+The report gives the sign-in name of the owner of each site, but it cannot say that the account is disabled, is a guest or is gone. With `VerifyOwners = $true` in the `Inventory` section (and the `ClientId` of the app, see above) the tool asks Microsoft Graph about the owners of the **kept sites only**, each owner once, in batches, **read-only**:
+
+```powershell
+@{
+    TenantName = 'contoso'
+    ClientId   = '<the Application (client) ID of the app>'
+    Inventory  = @{ UsageReport = 'SharePointSiteUsageDetail.csv'; VerifyOwners = $true }
+}
+```
+
+- A browser window opens: **sign in with an account of the tenant of `TenantName`**. The tool checks the token before it reads anything (the app, the tenant and the `User.Read.All` permission) and stops otherwise, with nothing read.
+- An owner that is **not found, a guest, disabled, without a mail address, or that cannot be read** cannot be written to, and a classic site with such an owner is `REVIEW-NO-OWNER`. The file says what Graph said (`OwnerVerification`, `OwnerMail`, `OwnerEnabled`, `OwnerUserType`, `OwnerLicensed`).
+- Graph does not say that an account is a **shared mailbox** or a **service account**: a shared mailbox is usually disabled, so it is caught as `Disabled`, but a service account that is enabled with a mail address is not. `OwnerLicensed` is there for information.
+- The person who signs in needs a role that may read users (a Global Reader is enough), and the tenant must have given the consent to the app.
 
 ## The inventory file
 

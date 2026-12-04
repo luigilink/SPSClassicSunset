@@ -45,6 +45,8 @@ The usage report gives the sign-in name of the owner and a display name. The too
 
 An address is never repaired or guessed: a mail that is read wrongly goes to somebody else.
 
+With `Inventory.VerifyOwners` on, Microsoft Graph is asked about each owner that has an address (see [Getting Started](Getting-Started)): the owner is `Verified` only when the account exists, is enabled, is a member and has a valid mail address. `NotFound`, `Guest`, `Disabled`, `NoMail` and `Error` (a refusal, a throttling that went on, an answer that does not say) cannot be written to, and a `CLASSIC` site with such an owner becomes `REVIEW-NO-OWNER`.
+
 The last activity is the `Last Activity Date` of the report. A site without a date is a site for which the report has no data, not a site that was never active: the number of days is empty, and it is never read as a proof of inactivity. Days are counted in days of the calendar, in UTC, up to the date of the run, and never below zero.
 
 ## Families of the classic sites

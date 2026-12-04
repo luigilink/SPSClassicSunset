@@ -75,15 +75,45 @@ Describe 'The adapters are the only place that reaches the tenant' {
         @($offenders) | Should -HaveCount 0
     }
 
-    It 'calls only one command that changes a tenant, and it is the one that registers the app' {
-        $allowed = @('Register-PnPEntraIDAppForInteractiveLogin')
-        $used = foreach ($file in $script:Files | Where-Object { $_.FullName -match '[\\/]Adapters[\\/]' }) {
-            foreach ($name in Get-CommandUse -File $file) {
-                if ($name -match $script:Tenant) { $name }
+    It 'calls only the commands that were decided, each one only in the adapter that was decided' {
+        # command -> the only adapters that may call it. A command that is not here reaches the tenant without a decision: add it here on purpose, with the
+        # feature that needs it. Only Register-PnPEntraIDAppForInteractiveLogin changes a tenant; the others read.
+        $allowed = @{
+            'Register-PnPEntraIDAppForInteractiveLogin' = @('Register-SPSSunsetEntraApp.ps1')
+            'Connect-PnPOnline'                         = @('Open-SPSSunsetTenantSession.ps1')
+            'Get-PnPAccessToken'                        = @('Open-SPSSunsetTenantSession.ps1')
+            'Disconnect-PnPOnline'                      = @('Open-SPSSunsetTenantSession.ps1', 'Close-SPSSunsetTenantSession.ps1')
+            'Invoke-PnPGraphMethod'                     = @('Get-SPSSunsetOwnerAccount.ps1')
+            'Invoke-RestMethod'                         = @('Get-SPSSunsetTenantId.ps1')
+        }
+        $offenders = foreach ($file in $script:Files | Where-Object { $_.FullName -match '[\\/]Adapters[\\/]' }) {
+            foreach ($name in Get-CommandUse -File $file | Where-Object { $_ -match $script:Tenant } | Sort-Object -Unique) {
+                $key = @($allowed.Keys | Where-Object { [System.String]::Equals($_, $name, [System.StringComparison]::OrdinalIgnoreCase) })
+                if ($key.Count -eq 0) { "$($file.Name): $name is not a decided command" }
+                elseif ($allowed[$key[0]] -cnotcontains $file.Name) { "$($file.Name): $name may only be called in $($allowed[$key[0]] -join ', ')" }
             }
         }
 
-        @($used | Sort-Object -Unique | Where-Object { $_ -notin $allowed }) | Should -HaveCount 0 -Because 'a command that is not in this list reaches the tenant: add it here on purpose, with the feature that needs it'
+        @($offenders) | Should -HaveCount 0
+    }
+
+    It 'sends a batch to Graph only after the check that it is a read of users, in the same function' {
+        $file = $script:Files | Where-Object { $_.Name -eq 'Get-SPSSunsetOwnerAccount.ps1' }
+        $names = @(Get-CommandUse -File $file)
+
+        $names | Should -Contain 'Assert-SPSSunsetReadOnlyBatch'
+        $names | Should -Contain 'Invoke-PnPGraphMethod'
+        [array]::IndexOf($names, 'Assert-SPSSunsetReadOnlyBatch') | Should -BeLessThan ([array]::IndexOf($names, 'Invoke-PnPGraphMethod'))
+    }
+
+    It 'reads the public configuration of a domain with a GET, and signs nothing in, in the only function that calls the web' {
+        $file = $script:Files | Where-Object { $_.Name -eq 'Get-SPSSunsetTenantId.ps1' }
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+        $calls = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Invoke-RestMethod' }, $true))
+
+        $calls | Should -HaveCount 1
+        $calls[0].Extent.Text | Should -Match '-Method Get'
+        $calls[0].Extent.Text | Should -Match 'login\.microsoftonline\.com/\$domain/v2\.0/\.well-known/openid-configuration'
     }
 
     It 'has one function in each adapter, named as its file' {

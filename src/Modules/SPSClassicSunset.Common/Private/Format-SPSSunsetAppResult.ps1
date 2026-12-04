@@ -34,7 +34,7 @@
     $lines.Add('Put this in your settings file:')
     $lines.Add("    TenantName = '$($Plan.TenantName)'")
     $lines.Add("    ClientId   = '$($Result.ClientId)'")
-    $lines.Add('The tool does not call Microsoft Graph yet: it uses the ClientId when the checks through the tenant arrive. Until then it reads the usage report that you export (see the Getting-Started page).')
+    $lines.Add('The tool uses the ClientId only when Inventory.VerifyOwners is $true in the settings: it then verifies the owners of the kept sites through Microsoft Graph. Otherwise it reads the usage report that you export and signs in nowhere (see the Getting-Started page).')
     $lines.Add('Nothing secret was written to a file of the repository or to the settings, and there is no key to keep.')
     $lines.ToArray()
 }

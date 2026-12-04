@@ -35,8 +35,8 @@
             Description = 'Name of the tenant: the first part of the SharePoint address (`contoso` for `contoso.sharepoint.com`).'
         }
         @{
-            Section = 'Shared'; Name = 'ClientId'; Type = 'Guid'; UsedIn = @()
-            Description = 'Application (client) ID of the Microsoft Entra app registration that the tool signs in with. The setup script `src/Register-SPSClassicSunsetApp.ps1` creates the app and shows it (see the [App registration](App-Registration) page). Not used yet: the tool reads the usage report that you export, and the checks through the tenant (the owners, the `Team Site` template) will use it.'
+            Section = 'Shared'; Name = 'ClientId'; Type = 'Guid'; UsedIn = $inventory
+            Description = 'Application (client) ID of the Microsoft Entra app registration that the tool signs in with. The setup script `src/Register-SPSClassicSunsetApp.ps1` creates the app and shows it (see the [App registration](App-Registration) page). Required when `Inventory.VerifyOwners` is `$true`, and used only then.'
         }
         @{
             Section = 'Shared'; Name = 'OutputFolder'; Type = 'Path'; Kind = 'Folder'; UsedIn = $inventory
@@ -68,6 +68,11 @@
         @{
             Section = 'Inventory'; Name = 'UsageReport'; Type = 'Path'; Kind = 'File'; MustExist = $true; RequiredIn = $inventory; UsedIn = $inventory
             Description = 'The export of the SharePoint site usage report (`SharePointSiteUsageDetail*.csv`) of the Microsoft 365 admin center. The report must show the names of the sites and of their owners: the option that conceals them in all reports must be off (see [Getting Started](Getting-Started)). A relative path is relative to the folder of the settings file.'
+        }
+        @{
+            Section = 'Inventory'; Name = 'VerifyOwners'; Type = 'Bool'; UsedIn = $inventory
+            Default = $false; DefaultText = '`$false`'
+            Description = 'Verifies the owners of the kept sites through Microsoft Graph: whether the account exists, is enabled, is a member (not a guest) and has a mail address. **Off by default: the Inventory phase then reads the report only and signs in nowhere.** When it is `$true` the tool opens a browser window (sign in with an account of the tenant of `TenantName`), needs `ClientId`, and reads the accounts of the owners, each one once, in batches, read-only (the `User.Read.All` permission of the app). The token is checked before anything is read: the app, the tenant and the permission must be the right ones. An owner that cannot be verified is not written to, and a classic site whose owner is not verified is `REVIEW-NO-OWNER`.'
         }
     )
 

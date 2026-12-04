@@ -90,7 +90,7 @@ Describe 'SPSClassicSunset.ps1' {
             ($result.Info -join "`n") | Should -BeLike '*Classic sites: 0.*'
             ($result.Info -join "`n") | Should -BeLike '*Kept sites: 1. Owner with an address that can be written to: 1. Without: 0. Last activity not given by the report: 0.*'
             ($result.Info -join "`n") | Should -BeLike "*Inventory file: '*inventory-*.csv' (1 site(s)).*"
-            ($result.Info -join "`n") | Should -BeLike '*The owners are not checked through the tenant yet. Nothing was changed in the tenant.*'
+            ($result.Info -join "`n") | Should -BeLike '*The owners were not verified through the tenant (Inventory.VerifyOwners is off)*Nothing was changed in the tenant.*'
         }
 
         It 'writes the inventory file in the output folder, and nothing else' {

@@ -11,9 +11,10 @@
         Every permission is read-only, and delegated: the tool acts as the person who signs in, and what that person may read in the tenant is the
         limit. No permission lets the tool change anything in the tenant.
 
-        The tool does not call Microsoft Graph yet: today it reads the usage report that a person exports, and what the report says. These permissions
-        are asked for now, with the status Planned, so that the app does not have to be registered again when the features that use them arrive. A
-        permission is added to this table in the pull request of the feature that needs it, and the status becomes Used.
+        The tool calls Microsoft Graph only to verify the owners of the kept sites, and only when Inventory.VerifyOwners is on: User.Read.All is Used
+        for that. Reports.Read.All is Planned: it is asked for now so that the app does not have to be registered again when the feature that uses it
+        arrives (reading the usage report through Graph, instead of an export). A permission is added to this table in the pull request of the feature
+        that needs it, and its status becomes Used.
 
         Each row has Resource (Graph), Name, Type (Delegated), Kind (Interactive), Status (Planned or Used), UsedBy (the feature) and Reason.
 
@@ -26,7 +27,7 @@
 
     $rows = @(
         , @('Graph', 'Reports.Read.All', 'Delegated', 'Interactive', 'Planned', 'Reading the usage report through Graph', 'Lets the tool read the SharePoint site usage report through Microsoft Graph, as the person who signs in, instead of an export that a person downloads. Read-only. Planned: the tool reads the exported file today. The person who signs in needs a role that may read the reports (for example Reports Reader or Global Reader).')
-        , @('Graph', 'User.Read.All', 'Delegated', 'Interactive', 'Planned', 'Checking the owners of the sites', 'Lets the tool read the accounts of the owners of the kept sites (whether the account exists, is enabled, is a member or a guest, and its mail address), as the person who signs in, to check that an owner can be written to. Read-only. Planned (issue 16): the tool reads what the usage report says about the owner today.')
+        , @('Graph', 'User.Read.All', 'Delegated', 'Interactive', 'Used', 'Verifying the owners of the kept sites (Inventory.VerifyOwners)', 'Lets the tool read the accounts of the owners of the kept sites (whether the account exists, is enabled, is a member or a guest, and its mail address, one request for each owner, in batches of 20), as the person who signs in, to check that an owner can be written to. Read-only: only GET requests of /users are sent, and a check in the tool refuses anything else. Used only when the setting Inventory.VerifyOwners is on.')
     )
 
     foreach ($row in $rows) {

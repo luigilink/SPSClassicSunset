@@ -5,6 +5,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Verification of the owners through Microsoft Graph (#16), off by default (`Inventory.VerifyOwners`, which needs `ClientId`). The tool asks Graph about the owners
+  of the kept sites that the report gives an address for, each owner once, in batches of 20, **read-only**: only `GET /users/<name>` requests are sent, checked
+  again in the adapter that sends them, and a test lets only that adapter call `Invoke-PnPGraphMethod`. A browser window opens, and the token is checked before
+  anything is read: the app must be the `ClientId`, the tenant must be the one of `TenantName`, and the token must hold `User.Read.All`. An owner is `Verified`
+  only when the account exists, is enabled, is a member and has a valid mail address; `NotFound`, `Guest`, `Disabled`, `NoMail` and `Error` (a refusal, a throttling
+  that went on, an answer that does not say) are not mailable, and a classic site with such an owner is `REVIEW-NO-OWNER`. Throttling is asked again after the
+  wait that Graph asks for. The inventory file has five new columns (`OwnerVerification`, `OwnerMail`, `OwnerEnabled`, `OwnerUserType`, `OwnerLicensed`); without
+  the setting they say `NotChecked` and are otherwise empty. `User.Read.All` is now `Used` in the table of the permissions of the app.
+
 ### Fixed
 
 - The registration script stopped with "PnP.PowerShell 0.0 3.4.1 is loaded, and the tool needs version 3.0.0 or later" on a machine that had PnP.PowerShell
