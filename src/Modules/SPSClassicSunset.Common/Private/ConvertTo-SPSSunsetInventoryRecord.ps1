@@ -8,8 +8,14 @@
         next steps need: the address and the template, the verdict and the family, what the report says about the owner (see Get-SPSSunsetSiteOwner),
         how long ago the site was active (see Get-SPSSunsetSiteActivity) and the size.
 
-        A classic site whose owner cannot be written to (the status is not Account) gets the verdict REVIEW-NO-OWNER, and keeps its family: a person
-        finds an owner. The other verdicts are kept as they are, and the status of the owner is told on every record.
+        A classic site that cannot be identified from the report gets a verdict to review, and keeps its family, so that it is never an actionable
+        record:
+
+        - a site with no address (the Site URL is empty) is REVIEW-NO-ADDRESS, whatever its site ID: it cannot be listed, found or written about;
+        - a classic site whose owner cannot be written to (the status is not Account) is REVIEW-NO-OWNER: a person finds an owner.
+
+        The address comes first: a site that has neither is REVIEW-NO-ADDRESS. The other verdicts are kept as they are, and the status of the owner is
+        told on every record.
 
         .PARAMETER Row
         The record of Read-SPSSunsetUsageReport.
@@ -45,9 +51,15 @@
 
     $final = $Verdict.Verdict
     $note = $Verdict.Note
-    if ($final -ceq 'CLASSIC' -and -not $owner.Mailable) {
-        $final = 'REVIEW-NO-OWNER'
-        $note = $owner.Reason
+    if ($final -ceq 'CLASSIC') {
+        if (-not $Row.SiteUrl) {
+            $final = 'REVIEW-NO-ADDRESS'
+            $note = 'The report gives no address (Site URL) for this site, so it cannot be listed, found or written about.'
+        }
+        elseif (-not $owner.Mailable) {
+            $final = 'REVIEW-NO-OWNER'
+            $note = $owner.Reason
+        }
     }
 
     [PSCustomObject]@{

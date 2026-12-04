@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with its address, template, verdict and family, what the report says about its owner and how long ago it was active. The owner has a status:
   `Account` (an address in ASCII, `name@domain`, not a guest: it can be written to), `Guest` (`#EXT#`), `Concealed` (a hash), `NoAddress`, `NoOwner` or
   `Invalid` (spaces, hidden characters, letters that are not ASCII, no domain: an address is never repaired or guessed). A classic site whose owner
-  cannot be written to is `REVIEW-NO-OWNER`, and keeps its family. The last activity is the `Last Activity Date` of the report, in days of the
+  cannot be written to is `REVIEW-NO-OWNER`, and a classic site for which the report gives no address is `REVIEW-NO-ADDRESS` (it cannot be listed,
+  found or written about, so it is never an action); both keep their family. An owner is concealed when either the sign-in name or the display name
+  is a hash, and an address is accepted only within the limits of an address (64 characters before the @, 63 in a part of the domain, 254 in all). The last activity is the `Last Activity Date` of the report, in days of the
   calendar in UTC up to the date of the run; a site without a date is a site for which the report has no data, and its number of days is empty, never
   read as a proof of inactivity. The phase counts the kept sites, the owners that can be written to and the sites without a last activity, and the
   records are given to the next steps. The memory follows the number of kept sites, not the size of the tenant (1,863 kept sites for a report of 259,000,

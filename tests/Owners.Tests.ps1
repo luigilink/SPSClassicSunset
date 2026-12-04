@@ -55,6 +55,13 @@ Describe 'Get-SPSSunsetSiteOwner' {
         @{ Name = 'an address with a letter that is not ASCII'; Principal = 'élodie@contoso.com'; Status = 'Invalid'; Mailable = $false; Address = '' }
         @{ Name = 'an address with the Kelvin sign in its domain'; Principal = "alex@contoso$([char]0x212A).com"; Status = 'Invalid'; Mailable = $false; Address = '' }
         @{ Name = 'an address with a line break inside'; Principal = "alex@contoso.com`r`nbcc@fabrikam.com"; Status = 'Invalid'; Mailable = $false; Address = '' }
+        @{ Name = 'a local part of 65 characters'; Principal = (('a' * 65) + '@contoso.com'); Status = 'Invalid'; Mailable = $false; Address = '' }
+        @{ Name = 'a part of the domain of 64 characters'; Principal = ('alex@' + ('a' * 64) + '.contoso.com'); Status = 'Invalid'; Mailable = $false; Address = '' }
+        @{ Name = 'a last part of the domain of 64 characters'; Principal = ('alex@contoso.' + ('a' * 64)); Status = 'Invalid'; Mailable = $false; Address = '' }
+        @{ Name = 'an address of exactly 254 characters'; Principal = ('a@' + ((('b' * 63) + '.') * 3) + ('c' * 56) + '.com'); Status = 'Account'; Mailable = $true; Address = ('a@' + ((('b' * 63) + '.') * 3) + ('c' * 56) + '.com') }
+        @{ Name = 'an address of 255 characters'; Principal = ('a@' + ((('b' * 63) + '.') * 3) + ('c' * 57) + '.com'); Status = 'Invalid'; Mailable = $false; Address = '' }
+        @{ Name = 'a local part of exactly 64 characters'; Principal = (('a' * 64) + '@contoso.com'); Status = 'Account'; Mailable = $true; Address = (('a' * 64) + '@contoso.com') }
+        @{ Name = 'a part of the domain of exactly 63 characters'; Principal = ('alex@' + ('a' * 63) + '.com'); Status = 'Account'; Mailable = $true; Address = ('alex@' + ('a' * 63) + '.com') }
     ) {
         $result = Get-TestOwner -Principal $Principal
 
@@ -62,6 +69,27 @@ Describe 'Get-SPSSunsetSiteOwner' {
         $result.Mailable | Should -Be $Mailable
         $result.Address | Should -BeExactly $Address
         $result.Reason | Should -Not -BeNullOrEmpty
+    }
+
+    It 'gives Concealed when the display name is a hash, whatever the principal name says: <Name>' -ForEach @(
+        @{ Name = 'an address'; Principal = 'alex@contoso.com' }
+        @{ Name = 'no address'; Principal = '' }
+        @{ Name = 'a guest'; Principal = 'g_x.com#EXT#@contoso.onmicrosoft.com' }
+        @{ Name = 'a text that is not an address'; Principal = 'nobody' }
+    ) {
+        $result = Get-TestOwner -Principal $Principal -Name '5C2D84CD7E64E3D6B3F2E4A0B1C9D8E7'
+
+        $result.Status | Should -BeExactly 'Concealed'
+        $result.Mailable | Should -BeFalse
+        $result.Address | Should -BeExactly ''
+    }
+
+    It 'does not take a name for a hash: <Name>' -ForEach @(
+        @{ Name = 'a person'; Value = 'Alex Example' }
+        @{ Name = 'a text of 32 letters that are not all hexadecimal'; Value = 'ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEF' }
+        @{ Name = 'a text of 31 hexadecimal characters'; Value = '5C2D84CD7E64E3D6B3F2E4A0B1C9D8E' }
+    ) {
+        (Get-TestOwner -Principal 'alex@contoso.com' -Name $Value).Status | Should -BeExactly 'Account'
     }
 
     It 'gives NoOwner when the report gives neither an address nor a name' {
@@ -179,6 +207,43 @@ Describe 'The sites that the inventory keeps' {
         $site.FileCount | Should -Be 12
         $site.StorageUsedBytes | Should -Be 4096
         $site.Line | Should -Be 2
+    }
+
+    It 'turns a classic site whose owner is a hash in the display name into REVIEW-NO-OWNER, even when the address looks right' {
+        $summary = Measure-TestReport -Row @((New-UsageRow @{ 'Root Web Template' = 'Blog'; 'Owner Display Name' = '5C2D84CD7E64E3D6B3F2E4A0B1C9D8E7'; 'Owner Principal Name' = 'alex@contoso.com' }))
+
+        $summary.Site[0].Verdict | Should -BeExactly 'REVIEW-NO-OWNER'
+        $summary.Site[0].OwnerStatus | Should -BeExactly 'Concealed'
+        $summary.Site[0].OwnerMailable | Should -BeFalse
+    }
+
+    It 'turns a classic site that has no address into REVIEW-NO-ADDRESS, whatever its site ID and its owner, and keeps its family: <Name>' -ForEach @(
+        @{ Name = 'with a site ID'; Override = @{ 'Site URL' = '' } }
+        @{ Name = 'with no site ID'; Override = @{ 'Site URL' = ''; 'Site Id' = '00000000-0000-0000-0000-000000000000' } }
+        @{ Name = 'with no site ID and no owner'; Override = @{ 'Site URL' = ''; 'Site Id' = ''; 'Owner Principal Name' = ''; 'Owner Display Name' = '' } }
+        @{ Name = 'with an owner that cannot be written to: the address comes first'; Override = @{ 'Site URL' = '   '; 'Owner Principal Name' = '' } }
+    ) {
+        $values = @{ 'Root Web Template' = 'Enterprise Wiki' }
+        foreach ($key in $Override.Keys) { $values[$key] = $Override[$key] }
+        $summary = Measure-TestReport -Row @((New-UsageRow $values), (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki'; 'Site Id' = '22222222-2222-3333-4444-555555555555' }))
+
+        $summary.Site[0].Verdict | Should -BeExactly 'REVIEW-NO-ADDRESS'
+        $summary.Site[0].Family | Should -BeExactly 'Publishing'
+        $summary.Site[0].Note | Should -BeLike '*no address (Site URL)*cannot be listed, found or written about*'
+        $summary.Site[1].Verdict | Should -BeExactly 'CLASSIC'
+        $summary.VerdictCount['REVIEW-NO-ADDRESS'] | Should -Be 1
+        $summary.VerdictCount['CLASSIC'] | Should -Be 1
+        $summary.FamilyCount['Publishing'] | Should -Be 2
+    }
+
+    It 'does not turn a site that is to review for another reason into REVIEW-NO-ADDRESS' {
+        $summary = Measure-TestReport -Row @(
+            (New-UsageRow @{ 'Root Web Template' = 'Team Site'; 'Site URL' = '' })
+            (New-UsageRow @{ 'Root Web Template' = 'Mystery'; 'Site URL' = '' })
+            (New-UsageRow @{ 'Root Web Template' = 'Blog'; 'Site URL' = 'https://contoso.sharepoint.com/sites/ok'; 'Site Id' = '' })
+        )
+
+        @($summary.Site | ForEach-Object { $_.Verdict }) | Should -Be @('REVIEW-TEAM-SITE', 'REVIEW-UNKNOWN-TEMPLATE', 'CLASSIC')
     }
 
     It 'turns a classic site whose owner cannot be written to into REVIEW-NO-OWNER, and keeps its family: <Name>' -ForEach @(

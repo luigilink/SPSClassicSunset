@@ -17,7 +17,7 @@
         know is never dropped: it is REVIEW-UNKNOWN-TEMPLATE, and the phase names it.
 
         Each site that is kept (CLASSIC or REVIEW-...) is given what the report says about its owner (an address that can be written to, a guest, no
-        address...) and about its last activity. A classic site whose owner cannot be written to is REVIEW-NO-OWNER. The owners are not checked through
+        address...) and about its last activity. A classic site without an address is REVIEW-NO-ADDRESS, and one whose owner cannot be written to is REVIEW-NO-OWNER. The owners are not checked through
         the tenant yet: the report cannot tell a person from a shared account or a disabled account.
 
         For now the phase stops after counting, and says so: the checks through the tenant and the inventory file are added by the next features.
@@ -81,8 +81,8 @@
 
     $verdict = $summary.VerdictCount
     $families = @($summary.FamilyCount.Keys | ForEach-Object { "$_ $($summary.FamilyCount[$_])" }) -join ', '
-    $classic = $verdict['CLASSIC'] + $verdict['REVIEW-NO-OWNER']
-    $classicText = if ($classic -gt 0) { " ($families), $($verdict['REVIEW-NO-OWNER']) of them without an owner to write to" } else { '' }
+    $classic = $verdict['CLASSIC'] + $verdict['REVIEW-NO-OWNER'] + $verdict['REVIEW-NO-ADDRESS']
+    $classicText = if ($classic -gt 0) { " ($families), $($verdict['REVIEW-NO-ADDRESS']) of them without an address, $($verdict['REVIEW-NO-OWNER']) without an owner to write to" } else { '' }
     Write-Information -MessageData "Classic sites: $classic$classicText."
     Write-Information -MessageData "To review: $($verdict['REVIEW-TEAM-SITE']) team site(s) that may be classic or modern, $($verdict['REVIEW-SPECIAL-TEMPLATE']) of a special template, $($verdict['REVIEW-UNKNOWN-TEMPLATE']) of a template that the tool does not know, $($verdict['REVIEW-UNKNOWN-STATE']) that the report does not say are deleted or not."
     Write-Information -MessageData "Left out: $($verdict['SKIP-MODERN']) modern site(s), $($verdict['SKIP-SYSTEM']) site(s) of the service, $($verdict['SKIP-DELETED']) deleted site(s)."

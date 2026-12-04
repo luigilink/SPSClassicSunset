@@ -13,11 +13,13 @@
         - Account: the principal name is an address of the form name@domain, in ASCII, and not the name of a guest. It can be written to, after
           the check of the tenant.
         - Guest: the principal name is that of a guest (it holds #EXT#): an external person is not an owner that a project writes to.
-        - Concealed: the principal name is a hash, which is what a report that conceals the names shows.
+        - Concealed: the principal name or the display name is a hash (32 hexadecimal characters), which is what a report that conceals the names shows.
+          Either one is enough: a report that hashes the name of the owner has hidden the owner, whatever the other column says.
         - NoAddress: the report gives a name but no address (an owner that is a group, or an account that is gone).
         - NoOwner: the report gives neither an address nor a name.
-        - Invalid: the principal name is not an address: spaces, hidden characters, characters that are not ASCII, no domain. An address that is
-          read wrongly is a mail that goes to somebody else, so it is not guessed.
+        - Invalid: the principal name is not an address: spaces, hidden characters, characters that are not ASCII, no domain, or a length that no
+          address has (more than 64 characters before the @, a part of the domain of more than 63, more than 254 in all). An address that is read
+          wrongly is a mail that goes to somebody else, so it is not guessed.
 
         Mailable is true for Account only. Address is the address in lowercase for Account, and empty for the others.
 
@@ -58,17 +60,18 @@
         [PSCustomObject]@{ Status = $Status; Mailable = ($Status -ceq 'Account'); Address = $Address; Reason = $Reason }
     }
 
+    $options = [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+    $hash = '\A[0-9A-Fa-f]{32}\z'
+    if (($principal -and [System.Text.RegularExpressions.Regex]::IsMatch($principal, $hash, $options)) -or ($name -and [System.Text.RegularExpressions.Regex]::IsMatch($name, $hash, $options))) {
+        return & $result 'Concealed' '' 'The owner is a hash: the names are concealed in the report.'
+    }
+
     if (-not $principal) {
         if ($name) {
             return & $result 'NoAddress' '' 'The report gives a name for the owner but no address: the owner may be a group, or an account that is gone.'
         }
 
         return & $result 'NoOwner' '' 'The report gives no owner for this site.'
-    }
-
-    $options = [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
-    if ([System.Text.RegularExpressions.Regex]::IsMatch($principal, '\A[0-9A-Fa-f]{32}\z', $options)) {
-        return & $result 'Concealed' '' 'The owner is a hash: the names are concealed in the report.'
     }
 
     if ($principal.IndexOf('#EXT#', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
@@ -78,7 +81,18 @@
     $local = "[A-Za-z0-9!#$%&'*+/=?^_``{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_``{|}~-]+)*"
     $label = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?'
     if ([System.Text.RegularExpressions.Regex]::IsMatch($principal, "\A$local@$label(?:\.$label)+\z", $options)) {
-        return & $result 'Account' $principal.ToLowerInvariant() 'The report gives an address for the owner.'
+        # The limits of an address: 64 characters before the @, 63 in a part of the domain, 254 in all.
+        $at = $principal.LastIndexOf('@')
+        $tooLong = $principal.Length -gt 254 -or $at -gt 64
+        foreach ($part in $principal.Substring($at + 1).Split('.')) {
+            if ($part.Length -gt 63) {
+                $tooLong = $true
+            }
+        }
+
+        if (-not $tooLong) {
+            return & $result 'Account' $principal.ToLowerInvariant() 'The report gives an address for the owner.'
+        }
     }
 
     & $result 'Invalid' '' "The owner's sign-in name '$(ConvertTo-SPSSunsetVisibleText -Text $principal -AsciiOnly)' is not an address that the tool can use."

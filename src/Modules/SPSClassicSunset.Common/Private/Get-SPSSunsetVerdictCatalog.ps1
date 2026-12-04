@@ -17,6 +17,7 @@
 
     $rows = @(
         @{ Verdict = 'CLASSIC'; Meaning = 'The site runs on a classic experience. It is kept in the inventory, with its family (Publishing, Collaboration or Content).' }
+        @{ Verdict = 'REVIEW-NO-ADDRESS'; Meaning = 'A classic site for which the report gives no address (Site URL). It cannot be listed, found or written about, so it is never an action. It keeps its family. A person finds the site.' }
         @{ Verdict = 'REVIEW-NO-OWNER'; Meaning = 'A classic site whose owner cannot be written to from what the report says: no address, a guest, an address that is not valid, or a name that is concealed. It keeps its family. A person finds an owner.' }
         @{ Verdict = 'SKIP-DELETED'; Meaning = 'The site is deleted. Nothing to do, and what is missing on its row does not say that the names are concealed.' }
         @{ Verdict = 'SKIP-MODERN'; Meaning = 'A modern site (a Microsoft 365 group site, a communication site, a channel site). Nothing to do.' }
