@@ -88,6 +88,24 @@ Describe 'Read-SPSSunsetUsageReport' {
             $script:Records[1].SiteId | Should -BeExactly 'aaaaaaaa-2222-3333-4444-555555555555'
         }
 
+        It 'trims the text columns of the spaces of ASCII, and keeps every other space and hidden character: a label is read as it was written' {
+            $nbsp = [string][char]0xA0
+            $path = New-ReportFile -Row @(
+                (New-UsageRow @{ 'Root Web Template' = "  Enterprise Wiki`t"; 'Site URL' = ' https://contoso.sharepoint.com/sites/a ' })
+                (New-UsageRow @{ 'Root Web Template' = "Enterprise Wiki$nbsp"; 'Site URL' = "https://contoso.sharepoint.com/sites/b$nbsp" })
+                (New-UsageRow @{ 'Root Web Template' = "$nbsp$([char]0x200B)Blog"; 'Owner Display Name' = "Alex$([char]0xAD)" })
+            )
+
+            $records = Read-TestReport -Path $path
+
+            $records[0].RootWebTemplate | Should -BeExactly 'Enterprise Wiki'
+            $records[0].SiteUrl | Should -BeExactly 'https://contoso.sharepoint.com/sites/a'
+            $records[1].RootWebTemplate | Should -BeExactly "Enterprise Wiki$nbsp"
+            $records[1].SiteUrl | Should -BeExactly "https://contoso.sharepoint.com/sites/b$nbsp"
+            $records[2].RootWebTemplate | Should -BeExactly "$nbsp$([char]0x200B)Blog"
+            $records[2].OwnerDisplayName | Should -BeExactly "Alex$([char]0xAD)"
+        }
+
         It 'gives the text columns trimmed' {
             $script:Records[0].SiteUrl | Should -BeExactly 'https://contoso.sharepoint.com/sites/ClassicDemo01'
             $script:Records[0].RootWebTemplate | Should -BeExactly 'Team Site'
@@ -217,12 +235,26 @@ Describe 'Read-SPSSunsetUsageReport' {
             $record.SiteId | Should -BeExactly '11111111-2222-3333-4444-555555555555'
         }
 
-        It 'gives $false for IsDeleted, and $null for a count, when the cell is empty' {
+        It 'gives $null for IsDeleted, for a count and for a flag, when the cell is empty: a site that is not said to be deleted is not a site that is not deleted' {
             $record = (Read-TestReport -Path (New-ReportFile -Row @((New-UsageRow @{ 'Is Deleted' = ''; 'File Count' = ''; 'External Sharing' = '' }))))[0]
 
-            $record.IsDeleted | Should -BeFalse
+            $record.IsDeleted | Should -BeNullOrEmpty
+            $null -eq $record.IsDeleted | Should -BeTrue
             $record.FileCount | Should -BeNullOrEmpty
             $record.ExternalSharing | Should -BeNullOrEmpty
+        }
+
+        It 'gives $null for IsDeleted when the cell has only a non-breaking space, and $false when it says False' {
+            $record = (Read-TestReport -Path (New-ReportFile -Row @((New-UsageRow @{ 'Is Deleted' = [string][char]0xA0 }), (New-UsageRow @{ 'Is Deleted' = 'False' }))))
+
+            $null -eq $record[0].IsDeleted | Should -BeTrue
+            $record[1].IsDeleted | Should -BeFalse
+        }
+
+        It 'gives $null for IsDeleted when the column is not in the file' {
+            $header = @($script:UsageHeader | Where-Object { $_ -ne 'Is Deleted' })
+
+            { Read-TestReport -Path (New-ReportFile -Option @{ Header = $header }) } | Should -Throw -ExpectedMessage '*lacks the column(s): Is Deleted*'
         }
     }
 

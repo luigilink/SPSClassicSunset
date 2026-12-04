@@ -222,6 +222,8 @@ Describe 'Read-SPSSunsetCsvRecord' {
             @{ Name = 'a soft hyphen'; Header = "Site$([char]0xAD) Id"; Shown = 'Site\u00AD Id' }
             @{ Name = 'a zero-width space'; Header = "Site$([char]0x200B) Id"; Shown = 'Site\u200B Id' }
             @{ Name = 'a non-breaking space'; Header = "Site$([char]0xA0)Id"; Shown = 'Site\u00A0Id' }
+            @{ Name = 'a non-breaking space at the end'; Header = "Site Id$([char]0xA0)"; Shown = 'Site Id\u00A0' }
+            @{ Name = 'a non-breaking space at the start'; Header = "$([char]0xA0)Site Id"; Shown = '\u00A0Site Id' }
         ) {
             $path = New-TestFile -Text "$Header,B`r`n1,2`r`n"
 

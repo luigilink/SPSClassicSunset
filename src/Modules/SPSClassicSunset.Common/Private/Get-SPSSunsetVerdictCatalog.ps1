@@ -22,6 +22,7 @@
         @{ Verdict = 'SKIP-SYSTEM'; Meaning = 'A site of the service (the admin site, the app catalog, the My Site host...). The tool never keeps it, never lists it for an action and never mails about it.' }
         @{ Verdict = 'REVIEW-TEAM-SITE'; Meaning = 'The label Team Site covers a classic team site and a modern team site without a Microsoft 365 group. A person (or a later check through the tenant) tells which.' }
         @{ Verdict = 'REVIEW-SPECIAL-TEMPLATE'; Meaning = 'A known template that is neither plainly classic nor plainly modern (a search center, a Project Online site, the classic video portal). A person decides.' }
+        @{ Verdict = 'REVIEW-UNKNOWN-STATE'; Meaning = 'The report does not say whether the site is deleted (the Is Deleted cell is empty). Only a site that is known not to be deleted can be CLASSIC, so a person looks at it.' }
         @{ Verdict = 'REVIEW-UNKNOWN-TEMPLATE'; Meaning = 'The label of the template is empty or is not in the catalog. The site is never dropped without a word: a person looks at it, and the catalog is completed.' }
     )
 

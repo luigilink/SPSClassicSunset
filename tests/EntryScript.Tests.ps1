@@ -193,8 +193,22 @@ Describe 'SPSClassicSunset.ps1' {
 
             $result.ExitCode | Should -Be 0
             $text | Should -BeLike '*Classic sites: 3 (Publishing 2, Collaboration 1, Content 0).*'
-            $text | Should -BeLike '*To review: 1 team site(s) that may be classic or modern, 0 of a special template, 0 of a template that the tool does not know.*'
+            $text | Should -BeLike '*To review: 1 team site(s) that may be classic or modern, 0 of a special template, 0 of a template that the tool does not know, 0 that the report does not say are deleted or not.*'
             $text | Should -BeLike '*Left out: 1 modern site(s), 1 site(s) of the service, 1 deleted site(s).*'
+        }
+
+        It 'counts a site whose Is Deleted cell is empty as to review, not as classic' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @(
+                (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki'; 'Is Deleted' = '' })
+                (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki' })
+            )
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+            $text = $result.Info -join "`n"
+
+            $text | Should -BeLike '*Classic sites: 1 (Publishing 1, Collaboration 0, Content 0).*'
+            $text | Should -BeLike '*1 that the report does not say are deleted or not.*'
         }
 
         It 'names the templates that it does not know, in a warning, and still exits with 0' {

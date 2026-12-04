@@ -79,7 +79,7 @@
     $families = @($summary.FamilyCount.Keys | ForEach-Object { "$_ $($summary.FamilyCount[$_])" }) -join ', '
     $familyText = if ($verdict['CLASSIC'] -gt 0) { " ($families)" } else { '' }
     Write-Information -MessageData "Classic sites: $($verdict['CLASSIC'])$familyText."
-    Write-Information -MessageData "To review: $($verdict['REVIEW-TEAM-SITE']) team site(s) that may be classic or modern, $($verdict['REVIEW-SPECIAL-TEMPLATE']) of a special template, $($verdict['REVIEW-UNKNOWN-TEMPLATE']) of a template that the tool does not know."
+    Write-Information -MessageData "To review: $($verdict['REVIEW-TEAM-SITE']) team site(s) that may be classic or modern, $($verdict['REVIEW-SPECIAL-TEMPLATE']) of a special template, $($verdict['REVIEW-UNKNOWN-TEMPLATE']) of a template that the tool does not know, $($verdict['REVIEW-UNKNOWN-STATE']) that the report does not say are deleted or not."
     Write-Information -MessageData "Left out: $($verdict['SKIP-MODERN']) modern site(s), $($verdict['SKIP-SYSTEM']) site(s) of the service, $($verdict['SKIP-DELETED']) deleted site(s)."
     if ($summary.UnknownTemplate.Count -gt 0) {
         $names = @($summary.UnknownTemplate | ForEach-Object { "'$(ConvertTo-SPSSunsetVisibleText -Text $_.Template -AsciiOnly)' ($($_.Count))" }) -join ', '

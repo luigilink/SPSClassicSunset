@@ -7,7 +7,7 @@
     $script:Verdicts = @(& $script:Module { Get-SPSSunsetVerdictCatalog })
 
     function script:Get-TestVerdict {
-        param([AllowNull()][string]$Template, [bool]$IsDeleted = $false)
+        param([AllowNull()][string]$Template, [AllowNull()][object]$IsDeleted = $false)
 
         & $script:Module { param($t, $d) Get-SPSSunsetSiteVerdict -Template $t -IsDeleted $d } $Template $IsDeleted
     }
@@ -121,8 +121,8 @@ Describe 'Get-SPSSunsetSiteVerdict' {
         $result.Family | Should -BeExactly ''
     }
 
-    It 'finds a label written in another case, and with spaces around it: <Written>' -ForEach @(
-        @{ Written = 'enterprise wiki' }, @{ Written = 'ENTERPRISE WIKI' }, @{ Written = '  Enterprise Wiki ' }
+    It 'finds a label written in another case, and with spaces of ASCII around it: <Written>' -ForEach @(
+        @{ Written = 'enterprise wiki' }, @{ Written = 'ENTERPRISE WIKI' }, @{ Written = '  Enterprise Wiki ' }, @{ Written = "`tEnterprise Wiki`r`n" }
     ) {
         (Get-TestVerdict -Template $Written).Verdict | Should -BeExactly 'CLASSIC'
     }
@@ -150,6 +150,10 @@ Describe 'Get-SPSSunsetSiteVerdict' {
         @{ Name = 'a label with a soft hyphen, which is not the label that it looks like'; Template = "Enterprise$([char]0xAD) Wiki"; Note = "The template 'Enterprise\u00AD Wiki' is not in the catalog." }
         @{ Name = 'a label with a zero-width space'; Template = "Group$([char]0x200B)"; Note = "The template 'Group\u200B' is not in the catalog." }
         @{ Name = 'a label with the Kelvin sign'; Template = "Blo$([char]0x212A)"; Note = "The template 'Blo\u212A' is not in the catalog." }
+        @{ Name = 'a label with a non-breaking space at its end'; Template = "Enterprise Wiki$([char]0xA0)"; Note = "The template 'Enterprise Wiki\u00A0' is not in the catalog." }
+        @{ Name = 'a label with a non-breaking space at its start'; Template = "$([char]0xA0)App Catalog Site"; Note = "The template '\u00A0App Catalog Site' is not in the catalog." }
+        @{ Name = 'a label with a thin space at its end'; Template = "Group$([char]0x2009)"; Note = "The template 'Group\u2009' is not in the catalog." }
+        @{ Name = 'a label with a byte order mark at its start'; Template = "$([char]0xFEFF)Blog"; Note = "The template '\uFEFFBlog' is not in the catalog." }
     ) {
         $result = Get-TestVerdict -Template $Template
 
@@ -158,10 +162,32 @@ Describe 'Get-SPSSunsetSiteVerdict' {
         $result.Note | Should -BeExactly $Note
     }
 
+    It 'gives REVIEW-UNKNOWN-STATE when the report does not say whether the site is deleted, whatever its template: <Template>' -ForEach @(
+        @{ Template = 'Enterprise Wiki' }, @{ Template = 'Team Site' }, @{ Template = 'Group' }, @{ Template = 'App Catalog Site' }, @{ Template = 'Something new' }, @{ Template = '' }
+    ) {
+        $result = Get-TestVerdict -Template $Template -IsDeleted $null
+
+        $result.Verdict | Should -BeExactly 'REVIEW-UNKNOWN-STATE'
+        $result.Family | Should -BeExactly ''
+        $result.Note | Should -BeLike '*does not say whether the site is deleted*'
+    }
+
+    It 'never gives CLASSIC to a site that is not known not to be deleted: every template of the catalog' {
+        foreach ($row in $script:Catalog) {
+            (Get-TestVerdict -Template $row.Template -IsDeleted $null).Verdict | Should -Not -Be 'CLASSIC' -Because $row.Template
+        }
+    }
+
+    It 'gives SKIP-DELETED to a site that is said to be deleted, and not REVIEW-UNKNOWN-STATE' {
+        (Get-TestVerdict -Template 'Enterprise Wiki' -IsDeleted $true).Verdict | Should -BeExactly 'SKIP-DELETED'
+    }
+
     It 'only gives verdicts of the catalog' {
         $known = @($script:Verdicts | ForEach-Object { $_.Verdict })
         foreach ($row in $script:Catalog) {
-            (Get-TestVerdict -Template $row.Template).Verdict | Should -BeIn $known
+            foreach ($deleted in $true, $false, $null) {
+                (Get-TestVerdict -Template $row.Template -IsDeleted $deleted).Verdict | Should -BeIn $known
+            }
         }
     }
 
@@ -223,6 +249,33 @@ Describe 'The verdicts of a report' {
         $unknown = @((Measure-TestReport -Row $rows).UnknownTemplate)
 
         @($unknown | ForEach-Object { "$($_.Template):$($_.Count)" }) | Should -Be @('Alpha:2', ':1', 'Beta:1', 'Zeta:1')
+    }
+
+    It 'does not take a label with a non-breaking space for the label that it looks like, in a report: CLASSIC is only for a label that is exactly in the catalog' {
+        $summary = Measure-TestReport -Row @(
+            (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki' })
+            (New-UsageRow @{ 'Root Web Template' = "Enterprise Wiki$([char]0xA0)" })
+            (New-UsageRow @{ 'Root Web Template' = "App Catalog Site$([char]0x200B)" })
+        )
+
+        $summary.VerdictCount['CLASSIC'] | Should -Be 1
+        $summary.VerdictCount['SKIP-SYSTEM'] | Should -Be 0
+        $summary.VerdictCount['REVIEW-UNKNOWN-TEMPLATE'] | Should -Be 2
+        @($summary.UnknownTemplate | ForEach-Object { ConvertTo-Json -InputObject $_.Template -Compress }) | Should -Contain ('"Enterprise Wiki' + [char]0xA0 + '"')
+    }
+
+    It 'gives REVIEW-UNKNOWN-STATE to a site whose Is Deleted cell is empty, and never CLASSIC, in a report' {
+        $summary = Measure-TestReport -Row @(
+            (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki'; 'Is Deleted' = '' })
+            (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki'; 'Is Deleted' = 'False' })
+            (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki'; 'Is Deleted' = 'True' })
+        )
+
+        $summary.VerdictCount['CLASSIC'] | Should -Be 1
+        $summary.VerdictCount['REVIEW-UNKNOWN-STATE'] | Should -Be 1
+        $summary.VerdictCount['SKIP-DELETED'] | Should -Be 1
+        $summary.LiveRowCount | Should -Be 2
+        $summary.FamilyCount['Publishing'] | Should -Be 1
     }
 
     It 'lists 20 unknown templates at most' {

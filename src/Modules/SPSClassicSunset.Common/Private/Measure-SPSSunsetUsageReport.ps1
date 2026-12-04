@@ -8,7 +8,8 @@
         is not held in memory. A site that is deleted is counted apart, because it is not a site to take care of, and what is missing
         on its row does not say that the names are concealed.
 
-        The counters are those of the sites that are not deleted (Live): the sites without an address (EmptyUrl) or without a usable site ID
+        The counters are those of the sites that are not deleted (Live; a site for which the report does not say is counted as live, because it is
+        not known to be deleted): the sites without an address (EmptyUrl) or without a usable site ID
         (EmptySiteId: the cell is empty, is not a GUID or is all zeros), and the sites whose owner is a hash (HashedOwner: 32 hexadecimal
         characters, the way a report that conceals the names writes a name). FirstEmptyUrlLine is the line of the first site without an address.
 
@@ -62,7 +63,8 @@
     $unknown = @{}
 
     Read-SPSSunsetUsageReport -Path $Path -DateFormat $DateFormat | ForEach-Object {
-        $verdictKey = "$(if ($_.IsDeleted) { 'D' } else { 'L' })|$($_.RootWebTemplate)"
+        $state = if ($_.IsDeleted -eq $true) { 'D' } elseif ($_.IsDeleted -eq $false) { 'L' } else { 'U' }
+        $verdictKey = "$state|$($_.RootWebTemplate)"
         if (-not $verdictOf.ContainsKey($verdictKey)) {
             $verdictOf[$verdictKey] = Get-SPSSunsetSiteVerdict -Template $_.RootWebTemplate -IsDeleted $_.IsDeleted -Catalog $catalog
         }
@@ -83,7 +85,7 @@
         }
 
         $total.Rows++
-        if ($_.IsDeleted) {
+        if ($_.IsDeleted -eq $true) {
             $total.Deleted++
             return
         }

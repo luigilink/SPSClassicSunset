@@ -14,14 +14,16 @@ Every site of the usage report gets a verdict, and never none: an action (`CLASS
 | `SKIP-SYSTEM` | A site of the service (the admin site, the app catalog, the My Site host...). The tool never keeps it, never lists it for an action and never mails about it. |
 | `REVIEW-TEAM-SITE` | The label Team Site covers a classic team site and a modern team site without a Microsoft 365 group. A person (or a later check through the tenant) tells which. |
 | `REVIEW-SPECIAL-TEMPLATE` | A known template that is neither plainly classic nor plainly modern (a search center, a Project Online site, the classic video portal). A person decides. |
+| `REVIEW-UNKNOWN-STATE` | The report does not say whether the site is deleted (the Is Deleted cell is empty). Only a site that is known not to be deleted can be CLASSIC, so a person looks at it. |
 | `REVIEW-UNKNOWN-TEMPLATE` | The label of the template is empty or is not in the catalog. The site is never dropped without a word: a person looks at it, and the catalog is completed. |
 
 ## How the verdict is decided
 
 1. A site that is deleted is `SKIP-DELETED`, whatever its template.
-2. Otherwise the label of its template (the `Root Web Template` column of the report) is looked up in the table below, one character at a time, whatever the case. A label that has a hidden character in it, or that is empty, is not the label that it looks like.
-3. A classic template gives `CLASSIC`, with its family. A modern template gives `SKIP-MODERN`, a template of the service gives `SKIP-SYSTEM`, `Team Site` gives `REVIEW-TEAM-SITE` and a special template gives `REVIEW-SPECIAL-TEMPLATE`.
-4. A label that is not in the table gives `REVIEW-UNKNOWN-TEMPLATE`. The tool names it in a warning, so that the table is completed: a site is never dropped without a verdict.
+2. A site for which the report does not say whether it is deleted (the `Is Deleted` cell is empty) is `REVIEW-UNKNOWN-STATE`, whatever its template: only a site that is known not to be deleted can be `CLASSIC`.
+3. Otherwise the label of its template (the `Root Web Template` column of the report) is looked up in the table below, one character at a time, whatever the case. Only the spaces, the tabs and the line breaks of ASCII around the label are ignored: a non-breaking space, a zero-width space or a soft hyphen is a character of the label, so a label that has one is not the label that it looks like, and an empty label is unknown.
+4. A classic template gives `CLASSIC`, with its family. A modern template gives `SKIP-MODERN`, a template of the service gives `SKIP-SYSTEM`, `Team Site` gives `REVIEW-TEAM-SITE` and a special template gives `REVIEW-SPECIAL-TEMPLATE`.
+5. A label that is not in the table gives `REVIEW-UNKNOWN-TEMPLATE`. The tool names it in a warning, so that the table is completed: a site is never dropped without a verdict.
 
 The report names a template with its label in English, not with its code. The code, when it is known, is in the note.
 
