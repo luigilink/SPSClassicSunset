@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Inventory file (#9). The Inventory phase writes the sites that it keeps (the classic sites and the sites to review) to `inventory-<time of the run>.csv`
+  in `OutputFolder`: one line per site, 21 columns (address, site ID, verdict, family, template, what the report says about the owner, last activity and days
+  since, size in whole megabytes, counts, sharing, geography, note, line of the report, time of the run), documented on the new Inventory page of the wiki,
+  which is generated from the table of the columns. The file is made to be opened in Excel: UTF-8 with a byte order mark, Windows line endings, the separator
+  of the new `CsvDelimiter` setting (`Culture` by default: a semicolon for French and German, a comma otherwise; `,`, `;` and `Tab` are accepted), ISO dates,
+  sizes in megabytes, numbers with digits only, whatever the culture of the machine. A value that is unknown is an empty cell, never `0`. A text from the tenant
+  that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so that a spreadsheet does not run it (CWE-1236). The lines are written as
+  the sites arrive, to a partial file that takes its name only when it is complete: a run that stops half-way leaves no file that looks like the inventory, and
+  an existing file is never overwritten. The file holds the names of the owners, so the output folder is checked before the report is read: a folder inside a
+  repository or inside the folder of the tool (links followed) stops the tool. The phase says where the file is and how many sites it holds.
 - Owners and last activity of the sites that are kept (#8, first part: what the report says). Each site that is `CLASSIC` or to review gets a record
   with its address, template, verdict and family, what the report says about its owner and how long ago it was active. The owner has a status:
   `Account` (an address in ASCII, `name@domain`, not a guest: it can be written to), `Guest` (`#EXT#`), `Concealed` (a hash), `NoAddress`, `NoOwner` or

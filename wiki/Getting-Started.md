@@ -20,6 +20,13 @@ pwsh ./src/SPSClassicSunset.ps1 -ConfigFile ./contoso.psd1 -Phase Inventory
 
 The script has two parameters. Everything else is a setting in the `.psd1` file (see [Configuration](Configuration)). Its exit code is `0` when the phase ended as planned and `1` on an error, after a message that starts with `SPSClassicSunset stopped:`. It writes what it did as information; `-InformationAction SilentlyContinue` hides it.
 
+## The inventory file
+
+The Inventory phase writes `inventory-<time of the run>.csv` in the `OutputFolder` of the settings (`Reports` next to the settings file by default). It lists the classic sites and the sites to review, with the verdict, the family, what the report says about the owner and the last activity. The columns are on the [Inventory file](Inventory) page.
+
+- The file holds the **names of the owners**: the output folder must be outside any repository and outside the folder of the tool. The tool checks it before it reads the report, and stops otherwise.
+- The file opens in Excel as it is (UTF-8 with a byte order mark; a semicolon for French and German, a comma otherwise: the `CsvDelimiter` setting changes it). An existing file is never overwritten.
+
 ## The usage report
 
 The inventory reads the export of the SharePoint site usage report: in the Microsoft 365 admin center, **Reports > Usage > SharePoint > Site usage**, then **Export** (`SharePointSiteUsageDetail*.csv`). Name the file in the `Inventory` section of the settings (`UsageReport`).

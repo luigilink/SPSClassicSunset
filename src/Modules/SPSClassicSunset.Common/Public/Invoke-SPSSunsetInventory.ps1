@@ -20,12 +20,17 @@
         address...) and about its last activity. A classic site without an address is REVIEW-NO-ADDRESS, and one whose owner cannot be written to is REVIEW-NO-OWNER. The owners are not checked through
         the tenant yet: the report cannot tell a person from a shared account or a disabled account.
 
-        For now the phase stops after counting, and says so: the checks through the tenant and the inventory file are added by the next features.
+        The sites that are kept are written to the inventory file (inventory-<time of the run>.csv, see the Inventory page of the wiki) in the output
+        folder. The file holds the names and the addresses of the owners, so the folder must be outside any repository and outside the folder of the
+        tool: that is checked before the report is read. An existing file is never overwritten.
+
+        For now the phase stops there, and says so: the checks through the tenant are added by the next features.
 
         Returns an object with the tenant name, the full path of the usage report, the number of sites in it (RowCount), the number of
         them that are deleted (DeletedRowCount), the refresh date (ReportRefreshDate) and the period in days (ReportPeriod) that the
         report states, the number of sites of each verdict (VerdictCount), the number of classic sites of each family (FamilyCount), the
-        templates that the catalog does not know (UnknownTemplate), and the records of the sites that are kept (Site).
+        templates that the catalog does not know (UnknownTemplate), the records of the sites that are kept (Site) and the full path of the
+        inventory file (InventoryFile).
 
         .PARAMETER ConfigFile
         The settings file (.psd1).
@@ -51,6 +56,10 @@
 
     $setting = Get-SPSSunsetSetting -Path $ConfigFile -Phase Inventory
     $report = $setting.Inventory.UsageReport
+
+    # Before the report is read, which takes a while: a folder that is refused must not be found out afterwards.
+    $toolRoot = Split-Path -Path (Split-Path -Path $script:ModuleRoot -Parent) -Parent
+    Assert-SPSSunsetOutsideRepository -Path $setting.OutputFolder -ToolRoot $toolRoot
 
     Write-Information -MessageData "SPSClassicSunset inventory: the settings of '$($setting.ConfigPath)' are valid (tenant '$($setting.TenantName)')."
     Write-Information -MessageData "Reading the usage report '$report'."
@@ -96,7 +105,10 @@
     $mailable = @($kept | Where-Object { $_.OwnerMailable }).Count
     $unknownActivity = @($kept | Where-Object { -not $_.LastActivityKnown }).Count
     Write-Information -MessageData "Kept sites: $($kept.Count). Owner with an address that can be written to: $mailable. Without: $($kept.Count - $mailable). Last activity not given by the report: $unknownActivity."
-    Write-Information -MessageData 'The owners are not checked through the tenant yet, and the inventory file is not written yet: nothing was written.'
+
+    $file = @($kept) | Export-SPSSunsetInventory -OutputFolder $setting.OutputFolder -Delimiter $setting.CsvDelimiterChar -GeneratedOn $Now
+    Write-Information -MessageData "Inventory file: '$file' ($($kept.Count) site(s))."
+    Write-Information -MessageData 'The owners are not checked through the tenant yet. Nothing was changed in the tenant.'
 
     [PSCustomObject]@{
         TenantName        = $setting.TenantName
@@ -109,5 +121,6 @@
         FamilyCount       = $summary.FamilyCount
         UnknownTemplate   = $summary.UnknownTemplate
         Site              = $summary.Site
+        InventoryFile     = $file
     }
 }
