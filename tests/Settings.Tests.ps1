@@ -102,6 +102,25 @@ Describe 'Get-SPSSunsetSetting' {
             @((Get-TestSetting -Path $path).CsvDateFormats) | Should -Be @('dd/MM/yyyy', 'Culture')
         }
 
+        It 'allows a report to be 7 days old by default, and takes the limit of the settings' {
+            $script:Setting.MaxReportAgeDays | Should -Be 7
+
+            $path = New-TestConfigWithReport -Body ($script:Valid -replace 'Inventory  =', "MaxReportAgeDays = 30`n    Inventory  =")
+
+            (Get-TestSetting -Path $path).MaxReportAgeDays | Should -Be 30
+        }
+
+        It 'refuses an age of the report that is <Name>' -ForEach @(
+            @{ Name = 'zero'; Value = '0'; Message = '*MaxReportAgeDays*between 1 and 365*' }
+            @{ Name = 'over a year'; Value = '366'; Message = '*MaxReportAgeDays*between 1 and 365*' }
+            @{ Name = 'text'; Value = "'7'"; Message = '*MaxReportAgeDays*whole number*' }
+            @{ Name = 'a decimal'; Value = '1.5'; Message = '*MaxReportAgeDays*whole number*' }
+        ) {
+            $path = New-TestConfigWithReport -Body ($script:Valid -replace 'Inventory  =', "MaxReportAgeDays = $Value`n    Inventory  =")
+
+            { Get-TestSetting -Path $path } | Should -Throw -ExpectedMessage $Message
+        }
+
         It 'refuses a date format that is not a list of texts' {
             $path = New-TestConfigWithReport -Body ($script:Valid -replace 'Inventory  =', "CsvDateFormats = 5`n    Inventory  =")
 
@@ -268,7 +287,7 @@ Describe 'The settings schema' {
     }
 
     It 'gives a default that its own rules accept: <Name>' -ForEach @(
-        @{ Name = 'RefusedTenants' }, @{ Name = 'CsvDateFormats' }
+        @{ Name = 'RefusedTenants' }, @{ Name = 'CsvDateFormats' }, @{ Name = 'MaxReportAgeDays' }
     ) {
         $row = $script:Schema | Where-Object { $_.Name -eq $Name }
         $result = & $script:Module { param($r, $f) Resolve-SPSSunsetSettingValue -Row $r -Value $r.Default -BaseFolder $f } $row $TestDrive
@@ -280,10 +299,12 @@ Describe 'The settings schema' {
         @{ Name = 'OutputFolder'; Expected = '`Reports`' }
         @{ Name = 'RefusedTenants'; Expected = '`@()`' }
         @{ Name = 'CsvDateFormats'; Expected = '`@()`' }
+        @{ Name = 'MaxReportAgeDays'; Expected = '`7`' }
     ) {
         $row = $script:Schema | Where-Object { $_.Name -eq $Name }
         $text = switch ($row.Type) {
             'StringList' { '`@(' + ((@($row.Default) | ForEach-Object { "'$_'" }) -join ', ') + ')`' }
+            'Int' { '`' + [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0}', $row.Default) + '`' }
             default { '`' + $row.Default + '`' }
         }
 

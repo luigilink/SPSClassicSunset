@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Refusal of a usage report that conceals the names (#6). When the tenant conceals the names of the users, the groups and the sites in its
+  reports, the report has no site address, the site IDs are zeros and the owners are hashes. The Inventory phase now stops when half of the
+  sites that are not deleted, or more, have no address, and the message says how to turn the option off (Microsoft 365 admin center,
+  Settings > Org settings > Services > Reports), that the change reaches the reports at their next refresh, and the date of the refresh
+  of the report that was read. A report with fewer sites without an address, sites without a usable site ID, or owners that are hashes is
+  read with a warning. A report that was refreshed more than `MaxReportAgeDays` days before the run (7 by default, new setting) is read with a
+  warning too, because a change made after its refresh date is not in it. The report is still read as a stream, with counters only.
 - Reading of the SharePoint site usage report (#5). The Inventory phase reads the export `SharePointSiteUsageDetail*.csv` of the
   Microsoft 365 admin center one site at a time, so that a report of 260,000 sites does not fill the memory (35 seconds for 259,000
   sites). The structure is read strictly: a quote that is never closed, text after a closing quote, a row that is cut short or has a
