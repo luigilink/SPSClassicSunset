@@ -3,6 +3,7 @@
     $script:Module = Import-Module -Name $script:Manifest -Force -PassThru
     $script:Script = (Resolve-Path -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath '../src/SPSClassicSunset.ps1')).ProviderPath
     $script:Pwsh = (Get-Process -Id $PID).Path
+    . (Join-Path -Path $PSScriptRoot -ChildPath 'Helpers/UsageReport.ps1')
 
     # Runs the script in this process and gives its exit code, the lines of information that it wrote and its errors.
     function script:Invoke-EntryScript {
@@ -24,7 +25,10 @@
 
         $folder = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
         $null = New-Item -Path $folder -ItemType Directory
-        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'usage.csv') -Value 'x'
+        Write-UsageReport -Path (Join-Path -Path $folder -ChildPath 'usage.csv') -Row @(
+            (New-UsageRow)
+            (New-UsageRow @{ 'Site Id' = '22222222-2222-3333-4444-555555555555'; 'Is Deleted' = 'True' })
+        )
         $config = Join-Path -Path $folder -ChildPath 'contoso.psd1'
         Set-Content -LiteralPath $config -Encoding utf8 -Value "@{ TenantName = 'contoso'; Inventory = @{ UsageReport = 'usage.csv' }; $Settings }"
         [PSCustomObject]@{ Folder = $folder; Config = $config; Reports = (Join-Path -Path $folder -ChildPath 'Reports') }
@@ -82,7 +86,8 @@ Describe 'SPSClassicSunset.ps1' {
             $result.ExitCode | Should -Be 0
             $result.Errors | Should -HaveCount 0
             $result.Info[0] | Should -BeLike "SPSClassicSunset inventory: the settings of '*contoso.psd1' are valid (tenant 'contoso')."
-            ($result.Info -join "`n") | Should -BeLike '*nothing was read from the report and nothing was written*'
+            ($result.Info -join "`n") | Should -BeLike '*The usage report has 2 site(s), 1 of them deleted. It was refreshed on 2026-10-26, over 30 days.*'
+            ($result.Info -join "`n") | Should -BeLike '*The classic sites are not selected yet: nothing was written.*'
         }
 
         It 'writes nothing in the output folder' {
@@ -156,6 +161,46 @@ Describe 'SPSClassicSunset.ps1' {
             $result.Errors[0] | Should -BeLike '*is refused*'
         }
 
+        It 'exits with 1, with the file, the line and the column, when the usage report holds a value that cannot be read' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @((New-UsageRow), (New-UsageRow @{ 'Storage Used (Byte)' = '1,07E+12' }))
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike "SPSClassicSunset stopped: *'usage.csv', line 3, column 'Storage Used (Byte)'*Nothing was changed in the tenant*"
+        }
+
+        It 'exits with 1 when the usage report has no row' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @()
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike "*The usage report 'usage.csv' has no row*"
+        }
+
+        It 'exits with 1 when the file is not the usage report' {
+            $run = New-RunFolder
+            Set-Content -LiteralPath (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Value 'x'
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike "*'usage.csv' lacks the column(s): Site Id*"
+        }
+
+        It 'reads a date in the format that the settings name' {
+            $run = New-RunFolder -Settings "CsvDateFormats = @('dd/MM/yyyy')"
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @((New-UsageRow @{ 'Report Refresh Date' = '26/10/2026'; 'Last Activity Date' = '30/09/2026' }))
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 0
+            ($result.Info -join "`n") | Should -BeLike '*refreshed on 2026-10-26*'
+        }
+
         It 'exits with 1 and says which file is missing when the usage report is not there' {
             $run = New-RunFolder
             Remove-Item -LiteralPath (Join-Path -Path $run.Folder -ChildPath 'usage.csv')
@@ -201,13 +246,34 @@ Describe 'SPSClassicSunset.ps1' {
 }
 
 Describe 'Invoke-SPSSunsetInventory' {
-    It 'gives the tenant and the usage report of the settings' {
+    It 'gives the tenant, the usage report of the settings and what the report says about itself' {
         $run = New-RunFolder
 
         $result = Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue
 
         $result.TenantName | Should -Be 'contoso'
         $result.UsageReport | Should -Be (Join-Path -Path $run.Folder -ChildPath 'usage.csv')
+        $result.RowCount | Should -Be 2
+        $result.DeletedRowCount | Should -Be 1
+        $result.ReportPeriod | Should -Be 30
+        $result.ReportRefreshDate | Should -Be ([datetime]::new(2026, 10, 26, 0, 0, 0, [System.DateTimeKind]::Utc))
+    }
+
+    It 'counts the sites of a report that conceals the names, and leaves the refusal to the checks that come after it' {
+        $run = New-RunFolder
+        Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @((New-UsageRow @{ 'Site Id' = '00000000-0000-0000-0000-000000000000'; 'Site URL' = '' }))
+
+        (Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue).RowCount | Should -Be 1
+    }
+
+    It 'tells that the date and the period are unknown when the report does not state them' {
+        $run = New-RunFolder
+        $header = @($script:UsageHeader | Where-Object { $_ -notin 'Report Refresh Date', 'Report Period' })
+        Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Header $header
+
+        $info = @(Invoke-SPSSunsetInventory -ConfigFile $run.Config 6>&1 | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { "$($_.MessageData)" })
+
+        ($info -join "`n") | Should -BeLike '*refreshed on an unknown date, over an unknown period.*'
     }
 
     It 'stops on a wrong setting, with the message of the settings' {

@@ -94,6 +94,20 @@ Describe 'Get-SPSSunsetSetting' {
             $setting.RefusedTenants | Should -Contain 'contosoprod'
         }
 
+        It 'has no date format by default, and takes the ones of the settings' {
+            $script:Setting.CsvDateFormats | Should -HaveCount 0
+
+            $path = New-TestConfigWithReport -Body ($script:Valid -replace 'Inventory  =', "CsvDateFormats = @('dd/MM/yyyy', 'Culture')`n    Inventory  =")
+
+            @((Get-TestSetting -Path $path).CsvDateFormats) | Should -Be @('dd/MM/yyyy', 'Culture')
+        }
+
+        It 'refuses a date format that is not a list of texts' {
+            $path = New-TestConfigWithReport -Body ($script:Valid -replace 'Inventory  =', "CsvDateFormats = 5`n    Inventory  =")
+
+            { Get-TestSetting -Path $path } | Should -Throw -ExpectedMessage '*CsvDateFormats*must*'
+        }
+
         It 'accepts a path with backslashes whatever the operating system' {
             $path = New-TestConfigWithReport -Body ($script:Valid -replace "'usage.csv'", "'.\usage.csv'")
 
@@ -254,7 +268,7 @@ Describe 'The settings schema' {
     }
 
     It 'gives a default that its own rules accept: <Name>' -ForEach @(
-        @{ Name = 'RefusedTenants' }
+        @{ Name = 'RefusedTenants' }, @{ Name = 'CsvDateFormats' }
     ) {
         $row = $script:Schema | Where-Object { $_.Name -eq $Name }
         $result = & $script:Module { param($r, $f) Resolve-SPSSunsetSettingValue -Row $r -Value $r.Default -BaseFolder $f } $row $TestDrive
@@ -265,6 +279,7 @@ Describe 'The settings schema' {
     It 'documents the default of <Name> as it is: <Expected>' -ForEach @(
         @{ Name = 'OutputFolder'; Expected = '`Reports`' }
         @{ Name = 'RefusedTenants'; Expected = '`@()`' }
+        @{ Name = 'CsvDateFormats'; Expected = '`@()`' }
     ) {
         $row = $script:Schema | Where-Object { $_.Name -eq $Name }
         $text = switch ($row.Type) {

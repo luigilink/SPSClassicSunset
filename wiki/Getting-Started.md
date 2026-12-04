@@ -20,6 +20,15 @@ pwsh ./src/SPSClassicSunset.ps1 -ConfigFile ./contoso.psd1 -Phase Inventory
 
 The script has two parameters. Everything else is a setting in the `.psd1` file (see [Configuration](Configuration)). Its exit code is `0` when the phase ended as planned and `1` on an error, after a message that starts with `SPSClassicSunset stopped:`. It writes what it did as information; `-InformationAction SilentlyContinue` hides it.
 
+## The usage report
+
+The inventory reads the export of the SharePoint site usage report: in the Microsoft 365 admin center, **Reports > Usage > SharePoint > Site usage**, then **Export** (`SharePointSiteUsageDetail*.csv`). Name the file in the `Inventory` section of the settings (`UsageReport`).
+
+- A file that Excel opened and saved again is read too: UTF-8, UTF-16 or Windows-1252, with a comma, a semicolon or a tab. Name the date formats that Excel wrote in `CsvDateFormats` (for example `dd/MM/yyyy`); the tool never guesses a format.
+- A line that is damaged (a quote that is never closed, a row that is cut short) stops the tool and names the line. Download the report again rather than repairing it by hand.
+- A size that Excel rewrote as `1,07E+12` cannot be read back: do not save the export again in Excel, or format the columns as numbers first.
+- Reading the report of a large tenant takes a while (about 35 seconds for 259,000 sites); the tool shows nothing until it has read it all.
+
 ## Show the names in the usage reports
 
 The inventory starts from the SharePoint site usage report. When the tenant conceals the names in its reports, the report has no site address and no readable owner (the site name and the owner are hashed, and some exports have a zeroed site ID), so it cannot be used.
