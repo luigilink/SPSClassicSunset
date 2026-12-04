@@ -14,6 +14,10 @@
     # Required. The first part of your SharePoint address: contoso for contoso.sharepoint.com.
     TenantName     = 'contoso'
 
+    # Application (client) ID of the Microsoft Entra app that the tool signs in with, once the checks through the tenant arrive.
+    # src/Register-SPSClassicSunsetApp.ps1 creates the app and shows this value (see the App-Registration page of the wiki).
+    # ClientId       = '11111111-2222-3333-4444-555555555555'
+
     # Folder where the reports are written (created when missing). Keep it outside the repository.
     # OutputFolder   = 'Reports'
 

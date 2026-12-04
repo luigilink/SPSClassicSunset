@@ -5,6 +5,7 @@
 - [⚙️ Configuration](Configuration)
 - [🚦 Verdicts](Verdicts)
 - [📄 Inventory file](Inventory)
+- [🔑 App registration](App-Registration)
 - [🧭 Design decisions](Design-Decisions)
 - [📦 Release Process](Release-Process)
 

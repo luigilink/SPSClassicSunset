@@ -15,7 +15,7 @@ SPSClassicSunset is a PowerShell 7.4+ tool that inventories the classic sites of
 
 ## Rules of the repository
 
-- The module is offline by design. Only functions in `Private/Adapters/` may call PnP.PowerShell or Microsoft Graph (a test will check it).
+- The module is offline by design. Only functions in `Private/Adapters/` may call PnP.PowerShell or Microsoft Graph (a test checks it, and lists the only command that changes a tenant).
 - No customer, tenant or person data in code, tests or documentation. Fixtures use `contoso` and made-up GUIDs.
 - Documentation is in English.
 

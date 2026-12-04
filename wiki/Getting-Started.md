@@ -20,6 +20,19 @@ pwsh ./src/SPSClassicSunset.ps1 -ConfigFile ./contoso.psd1 -Phase Inventory
 
 The script has two parameters. Everything else is a setting in the `.psd1` file (see [Configuration](Configuration)). Its exit code is `0` when the phase ended as planned and `1` on an error, after a message that starts with `SPSClassicSunset stopped:`. It writes what it did as information; `-InformationAction SilentlyContinue` hides it.
 
+## The Microsoft Entra app
+
+The checks through your tenant will sign in with an app registration that you create once. The script `src/Register-SPSClassicSunsetApp.ps1` does it in one guided run (see the [App registration](App-Registration) page, which says what it requests and how to do it by hand):
+
+```powershell
+pwsh ./src/Register-SPSClassicSunsetApp.ps1 -TenantName contoso -WhatIf   # the plan, nothing is created
+pwsh ./src/Register-SPSClassicSunsetApp.ps1 -TenantName contoso
+```
+
+- The permissions are **read-only and delegated** (`Reports.Read.All` and `User.Read.All` of Microsoft Graph). The tool does not call Graph yet: today it reads the report that you export, so the app is not needed to run the Inventory phase.
+- Roles: a user who may register applications creates the app, and an Application Administrator, a Cloud Application Administrator, a Privileged Role Administrator or a Global Administrator gives the consent. The person who runs the tool needs a role that may read the reports (for example Reports Reader or Global Reader).
+- It needs PnP.PowerShell 3 or later (`Install-Module -Name PnP.PowerShell -Scope CurrentUser`).
+
 ## The inventory file
 
 The Inventory phase writes `inventory-<time of the run>.csv` in the `OutputFolder` of the settings (`Reports` next to the settings file by default). It lists the classic sites and the sites to review, with the verdict, the family, what the report says about the owner and the last activity. The columns are on the [Inventory file](Inventory) page.

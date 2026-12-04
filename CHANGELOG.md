@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- App registration (#10). `src/Register-SPSClassicSunsetApp.ps1` registers the Microsoft Entra app that the tool signs in with, in one guided run: the plan
+  first (the tenant and the domain of the sign-in, the name of the app, each permission with what it is for, the roles that create the app and give the
+  consent; `-WhatIf` stops there and asks nothing), then a typed confirmation of the name of the tenant (refused when the input is redirected), then the app,
+  its permissions and its consent through PnP.PowerShell, then the lines for the settings file. A Microsoft tenant is refused, in any case, and the adapter that
+  changes the tenant checks again and rebuilds the plan itself: a plan with another domain or other permissions is refused. A failure says what became of
+  the app and what to do (name taken, account refused, consent not given, unknown). The app is the kind that a person signs in with: **delegated, read-only
+  permissions** (`Reports.Read.All` and `User.Read.All` of Microsoft Graph, status Planned: the tool does not call Graph yet), no certificate and no key to
+  keep, and no permission lets the tool change anything in the tenant. The App-Registration page of the wiki is generated from the table of the permissions,
+  and says how to do the same by hand. The new `ClientId` setting takes the ID of the app (not used yet). A test now checks that only the functions of
+  `Private/Adapters/` call PnP.PowerShell, Microsoft Graph or the web, and that the only command that changes a tenant is the one that registers the app.
 - Inventory file (#9). The Inventory phase writes the sites that it keeps (the classic sites and the sites to review) to `inventory-<time of the run>.csv`
   in `OutputFolder`: one line per site, 21 columns (address, site ID, verdict, family, template, what the report says about the owner, last activity and days
   since, size in whole megabytes, counts, sharing, geography, note, line of the report, time of the run), documented on the new Inventory page of the wiki,

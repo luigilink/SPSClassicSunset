@@ -3,7 +3,7 @@
     Regenerates the generated pages of the wiki.
 
     .DESCRIPTION
-    The pages are built from data of the module: the settings schema, the verdict catalog, the template catalog and the columns of the inventory file. A test fails when a committed
+    The pages are built from data of the module: the settings schema, the verdict catalog, the template catalog, the columns of the inventory file and the permissions of the app. A test fails when a committed
     page differs from what this script writes, so run it after any change to the schema or the catalogs, and commit
     the result.
 
@@ -31,6 +31,7 @@ $pages = [ordered]@{
     'Configuration.md' = & $module { Get-SPSSunsetConfigurationPage }
     'Verdicts.md'      = & $module { Get-SPSSunsetVerdictPage }
     'Inventory.md'     = & $module { Get-SPSSunsetInventoryPage }
+    'App-Registration.md' = & $module { Get-SPSSunsetAppRegistrationPage }
 }
 
 $encoding = [System.Text.UTF8Encoding]::new($false)
