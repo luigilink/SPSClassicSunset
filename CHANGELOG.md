@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Entry script `src/SPSClassicSunset.ps1` (#4), with two parameters, `-ConfigFile` and `-Phase` (`Inventory`). The phase is the public function
+  `Invoke-SPSSunsetInventory` of the module, so that it is tested offline. The script writes what it did as information (hidden with
+  `-InformationAction SilentlyContinue`) and exits with `0` when the phase ended as planned, or with `1` on any error, after a message that
+  starts with `SPSClassicSunset stopped:` and says that nothing was changed in the tenant. For now the phase checks the settings and stops:
+  the reading of the usage report is added by the next features.
 - Settings file (#3): a PowerShell data file read with `Import-PowerShellDataFile` (no code runs) and checked as a whole by
   `Get-SPSSunsetSetting`, with every problem reported at once. A schema is the single source of truth: an unknown setting stops
   the tool (the message suggests the closest name and says when a setting is in the wrong section), types are strict (a boolean

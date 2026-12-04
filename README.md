@@ -35,6 +35,15 @@ Microsoft is retiring the classic experiences of SharePoint Online step by step.
 - **Usage reports that show names.** In the Microsoft 365 admin center, under **Settings > Org settings > Services > Reports**, the option that conceals user, group and site names in all reports (its label reads *Conceal user, group, and site names in all reports*, or *Display concealed user, group, and site names in all reports*, depending on the admin center) must be **off**. If it is on, the reports have no site address and no readable owner, and the tool stops. The change reaches the reports at the next refresh of the report, not at once.
 - **A role that can read the reports and the sites**, for instance Reports Reader and SharePoint Administrator.
 
+## Usage
+
+```powershell
+# Inventory (read-only): nothing is changed in the tenant and no mail is sent
+pwsh ./src/SPSClassicSunset.ps1 -ConfigFile ./contoso.psd1 -Phase Inventory
+```
+
+The script has two parameters. Everything else is a setting in the `.psd1` file (see `src/config/SPSClassicSunset.example.psd1`). Its exit code is `0` when the phase ended as planned and `1` on an error. See [Getting Started](https://github.com/luigilink/SPSClassicSunset/wiki/Getting-Started).
+
 ## Quick links
 
 - 📖 [Documentation (Wiki)](https://github.com/luigilink/SPSClassicSunset/wiki)

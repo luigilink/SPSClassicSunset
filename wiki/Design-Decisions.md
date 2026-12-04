@@ -19,7 +19,8 @@ This page records the main decisions behind SPSClassicSunset and the facts they 
 
 ## D2 - Architecture and settings
 
-- One entry script, `src/SPSClassicSunset.ps1`, with few parameters; everything else is a setting in a `.psd1` file read with `Import-PowerShellDataFile` (data only, no code runs).
+- One entry script, `src/SPSClassicSunset.ps1`, with two parameters: `-ConfigFile` and `-Phase` (`Inventory` for now). Everything else is a setting in a `.psd1` file read with `Import-PowerShellDataFile` (data only, no code runs), so that what a run can do is written in a file that can be reviewed.
+- **What the script does.** It has no other parameter than these two (a test checks the list), imports the module (a copy that is already loaded from the same folder is used as it is) and calls the phase, which is a public function of the module (`Invoke-SPSSunsetInventory`), so that the script stays a few lines and the phase is tested offline. It writes what it did as information, shown by default, and `-InformationAction` is the way to hide it. It exits with `0` when the phase ended as planned and with `1` on any error, after one message that starts with `SPSClassicSunset stopped:`, says what stopped it and says that nothing was changed in the tenant.
 - One common module, `SPSClassicSunset.Common`, with `Public/` and `Private/` functions named `<Verb>-SPSSunset<Noun>`.
 - The module is offline by design: only the functions in `Private/Adapters/` call PnP.PowerShell or Microsoft Graph, so the tests run without a tenant.
 - The settings file is validated as a whole before anything runs, and every problem is reported at once. An unknown key stops the tool (a typo must not disable a safeguard), types are strict (`$true` or `$false` only, the string `'false'` is refused), and relative paths resolve against the folder of the file.
