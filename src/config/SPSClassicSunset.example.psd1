@@ -17,6 +17,9 @@
     # Folder where the reports are written (created when missing). Keep it outside the repository.
     # OutputFolder   = 'Reports'
 
+    # A usage report that was refreshed more than this many days before the run is reported as old (a warning).
+    # MaxReportAgeDays = 7
+
     # Tenant names that the tool refuses, in addition to microsoft and microsoftonline.
     # RefusedTenants = @()
 

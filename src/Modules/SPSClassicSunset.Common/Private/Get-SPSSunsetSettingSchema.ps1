@@ -45,6 +45,11 @@
             Description = 'Extra date formats accepted in the CSV files you provide, for example `dd/MM/yyyy`, for a file that a spreadsheet saved again. ISO 8601 dates (`2026-10-26`), which the reports of Microsoft 365 use, are always accepted. The value `Culture` also accepts the date patterns of the current culture. The tool never guesses a format, because a day and a month swapped would change how long a site has been inactive.'
         }
         @{
+            Section = 'Shared'; Name = 'MaxReportAgeDays'; Type = 'Int'; UsedIn = $inventory
+            Min = 1; Max = 365; Default = 7; DefaultText = '`7`'
+            Description = 'A usage report that was refreshed more than this many days before the run is reported as old (a warning, not a refusal): a change made after its refresh date, in the tenant or in the setting that conceals the names, is not in it. The reports are refreshed every few days, so a report is rarely less than two days old.'
+        }
+        @{
             Section = 'Shared'; Name = 'RefusedTenants'; Type = 'StringList'; UsedIn = $inventory; AllowEmpty = $true
             Pattern = '\A[A-Za-z0-9][A-Za-z0-9-]{0,62}\z'
             PatternHint = 'letters, digits and hyphens only, starting with a letter or a digit, 63 characters at most: the first part of the SharePoint address (contoso for contoso.sharepoint.com), not a URL'

@@ -38,7 +38,7 @@ The inventory starts from the SharePoint site usage report. When the tenant conc
 3. Save. You need a role that is allowed to change the setting.
 4. Wait for the next refresh of the reports: an export taken right after the change still holds concealed names. The *Last updated* date shown on the report page tells you whether the new setting applies.
 
-The tool checks the report it reads and stops with a message when the addresses are empty.
+The tool checks the report it reads. It stops, with the way to turn the option off, when half of the sites or more have no address (`Site URL`), which is how a report that conceals the names looks. It warns, and reads the report, when a few sites have no address, when owners are hashes (they cannot be mailed), or when the report is older than `MaxReportAgeDays` days (7 by default): a change made after its refresh date is not in it.
 
 ## Other reports of the admin center
 

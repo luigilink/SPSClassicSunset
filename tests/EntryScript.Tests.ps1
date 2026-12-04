@@ -161,6 +161,20 @@ Describe 'SPSClassicSunset.ps1' {
             $result.Errors[0] | Should -BeLike '*is refused*'
         }
 
+        It 'exits with 1, and says how to turn the option off, when the report conceals the names, and writes nothing' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @(
+                (New-UsageRow @{ 'Site Id' = '00000000-0000-0000-0000-000000000000'; 'Site URL' = ''; 'Owner Display Name' = '5C2D84CD7E64E3D6B3F2E4A0B1C9D8E7' })
+                (New-UsageRow @{ 'Site Id' = '00000000-0000-0000-0000-000000000000'; 'Site URL' = ''; 'Owner Display Name' = 'A91B3C4D5E6F708192A3B4C5D6E7F801' })
+            )
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike "SPSClassicSunset stopped: The usage report 'usage.csv' conceals the names: 2 of its 2 site(s) have no address*Nothing was changed in the tenant*"
+            Test-Path -LiteralPath $run.Reports | Should -BeFalse
+        }
+
         It 'exits with 1, with the file, the line and the column, when the usage report holds a value that cannot be read' {
             $run = New-RunFolder
             Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @((New-UsageRow), (New-UsageRow @{ 'Storage Used (Byte)' = '1,07E+12' }))
@@ -249,7 +263,7 @@ Describe 'Invoke-SPSSunsetInventory' {
     It 'gives the tenant, the usage report of the settings and what the report says about itself' {
         $run = New-RunFolder
 
-        $result = Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue
+        $result = Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue -WarningAction SilentlyContinue
 
         $result.TenantName | Should -Be 'contoso'
         $result.UsageReport | Should -Be (Join-Path -Path $run.Folder -ChildPath 'usage.csv')
@@ -259,11 +273,30 @@ Describe 'Invoke-SPSSunsetInventory' {
         $result.ReportRefreshDate | Should -Be ([datetime]::new(2026, 10, 26, 0, 0, 0, [System.DateTimeKind]::Utc))
     }
 
-    It 'counts the sites of a report that conceals the names, and leaves the refusal to the checks that come after it' {
+    It 'refuses a report that conceals the names, and says how to turn the option off' {
         $run = New-RunFolder
         Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @((New-UsageRow @{ 'Site Id' = '00000000-0000-0000-0000-000000000000'; 'Site URL' = '' }))
 
-        (Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue).RowCount | Should -Be 1
+        { Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue } | Should -Throw -ExpectedMessage "*conceals the names*Display concealed user, group, and site names in all reports*next refresh*"
+    }
+
+    It 'warns, and reads the report, when a report is old: the limit is the setting MaxReportAgeDays' {
+        $run = New-RunFolder
+        $now = [datetime]::new(2026, 11, 10, 12, 0, 0, [System.DateTimeKind]::Utc)
+
+        $old = @(Invoke-SPSSunsetInventory -ConfigFile $run.Config -Now $now -InformationAction SilentlyContinue 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+        $fresh = @(Invoke-SPSSunsetInventory -ConfigFile $run.Config -Now ([datetime]::new(2026, 10, 30, 12, 0, 0, [System.DateTimeKind]::Utc)) -InformationAction SilentlyContinue 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+
+        $old | Should -HaveCount 1
+        $old[0].Message | Should -BeLike "*'usage.csv' was refreshed on 2026-10-26, 15 days before this run (the limit of MaxReportAgeDays is 7)*"
+        $fresh | Should -HaveCount 0
+    }
+
+    It 'takes the age that the settings allow' {
+        $run = New-RunFolder -Settings 'MaxReportAgeDays = 30'
+        $now = [datetime]::new(2026, 11, 10, 12, 0, 0, [System.DateTimeKind]::Utc)
+
+        @(Invoke-SPSSunsetInventory -ConfigFile $run.Config -Now $now -InformationAction SilentlyContinue 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] }) | Should -HaveCount 0
     }
 
     It 'tells that the date and the period are unknown when the report does not state them' {
@@ -271,7 +304,7 @@ Describe 'Invoke-SPSSunsetInventory' {
         $header = @($script:UsageHeader | Where-Object { $_ -notin 'Report Refresh Date', 'Report Period' })
         Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Header $header
 
-        $info = @(Invoke-SPSSunsetInventory -ConfigFile $run.Config 6>&1 | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { "$($_.MessageData)" })
+        $info = @(Invoke-SPSSunsetInventory -ConfigFile $run.Config -WarningAction SilentlyContinue 6>&1 | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { "$($_.MessageData)" })
 
         ($info -join "`n") | Should -BeLike '*refreshed on an unknown date, over an unknown period.*'
     }

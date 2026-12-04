@@ -9,8 +9,11 @@
         does not fill the memory, and it is read to its end: a value that cannot be read, or a line that is damaged, stops the tool
         before anything is written.
 
-        For now the phase stops after the reading of the report, and says so: the check of the names, the detection of the classic
-        sites, the owners and the inventory file are added by the next features.
+        A report that conceals the names (half of the sites or more have no address) is refused, with the way to turn the option off; a
+        report with fewer sites without an address, sites whose owner is a hash, or a report that is old is read, with a warning.
+
+        For now the phase stops after these checks, and says so: the detection of the classic sites, the owners and the inventory file are
+        added by the next features.
 
         Returns an object with the tenant name, the full path of the usage report, the number of sites in it (RowCount), the number of
         them that are deleted (DeletedRowCount), and the refresh date (ReportRefreshDate) and the period in days (ReportPeriod) that the
@@ -18,6 +21,9 @@
 
         .PARAMETER ConfigFile
         The settings file (.psd1).
+
+        .PARAMETER Now
+        The date of the run, in UTC, for the age of the report. The tests give one; a run uses the clock.
 
         .EXAMPLE
         Invoke-SPSSunsetInventory -ConfigFile .\contoso.psd1
@@ -28,7 +34,11 @@
     (
         [Parameter(Mandatory = $true)]
         [System.String]
-        $ConfigFile
+        $ConfigFile,
+
+        [Parameter()]
+        [System.DateTime]
+        $Now = [System.DateTime]::UtcNow
     )
 
     $setting = Get-SPSSunsetSetting -Path $ConfigFile -Phase Inventory
@@ -37,26 +47,25 @@
     Write-Information -MessageData "SPSClassicSunset inventory: the settings of '$($setting.ConfigPath)' are valid (tenant '$($setting.TenantName)')."
     Write-Information -MessageData "Reading the usage report '$report'."
 
-    $total = @{ Count = [System.Int64]0; Deleted = [System.Int64]0; Refresh = $null; Period = $null }
-    Read-SPSSunsetUsageReport -Path $report -DateFormat $setting.CsvDateFormats | ForEach-Object {
-        if ($total.Count -eq 0) {
-            $total.Refresh = $_.ReportRefreshDate
-            $total.Period = $_.ReportPeriod
-        }
-
-        $total.Count++
-        if ($_.IsDeleted) {
-            $total.Deleted++
-        }
+    $summary = Measure-SPSSunsetUsageReport -Path $report -DateFormat $setting.CsvDateFormats
+    $name = Split-Path -Path $report -Leaf
+    if ($summary.RowCount -eq 0) {
+        throw "The usage report '$name' has no row. Download the report again from the Microsoft 365 admin center (Reports > Usage > SharePoint)."
     }
 
-    $count = $total.Count
-    $deleted = $total.Deleted
-    $refresh = $total.Refresh
-    $period = $total.Period
-    if ($count -eq 0) {
-        throw "The usage report '$(Split-Path -Path $report -Leaf)' has no row. Download the report again from the Microsoft 365 admin center (Reports > Usage > SharePoint)."
+    $check = Get-SPSSunsetUsageReportCheck -Summary $summary -ReportName $name -Now $Now -MaxAgeDays $setting.MaxReportAgeDays
+    if ($check.Concealed) {
+        throw $check.Message
     }
+
+    foreach ($warning in $check.Warning) {
+        Write-Warning -Message $warning
+    }
+
+    $count = $summary.RowCount
+    $deleted = $summary.DeletedRowCount
+    $refresh = $summary.ReportRefreshDate
+    $period = $summary.ReportPeriod
 
     $refreshText = if ($refresh) { $refresh.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture) } else { 'an unknown date' }
     $periodText = if ($period) { "$period days" } else { 'an unknown period' }
