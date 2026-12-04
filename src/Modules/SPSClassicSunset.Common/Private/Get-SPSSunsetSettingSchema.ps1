@@ -1,0 +1,88 @@
+﻿function Get-SPSSunsetSettingSchema {
+    <#
+        .SYNOPSIS
+        Returns the table that describes every key of the settings file.
+
+        .DESCRIPTION
+        This table is the single source of truth for the settings: Get-SPSSunsetSetting reads it to
+        validate the file and to apply the defaults, tools/Update-Documentation.ps1 reads it to write
+        the Configuration page, and a test checks that the example file mentions every key.
+
+        Each row has: Section (Shared or Inventory; Shared keys are written at the top of the file,
+        the others inside the section of their phase), Name, Type (String, Guid, Path, PathList,
+        StringList, Choice, ChoiceList, Int, Double, Bool), Default, DefaultText (for the
+        documentation), RequiredIn and UsedIn (phases), Min and Max, Pattern and PatternHint (for a
+        String, and for each entry of a StringList: a .NET regular expression that is matched as it is
+        written, one character at a time, with no case folding and no culture, so that the Kelvin sign
+        and a dotted capital I are not the letters k and i), Values, Kind (File or Folder, for the
+        paths), MustExist, AllowEmpty (lists), NoEcho (a String that may hold a secret by mistake: a
+        message about it never tells what it was given) and Description.
+
+        .EXAMPLE
+        Get-SPSSunsetSettingSchema | Where-Object { $_.Section -eq 'Inventory' }
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Management.Automation.PSObject[]])]
+    param ()
+
+    $inventory = @('Inventory')
+
+    $definitions = @(
+        @{
+            Section = 'Shared'; Name = 'TenantName'; Type = 'String'; RequiredIn = $inventory; UsedIn = $inventory
+            Pattern = '\A[A-Za-z0-9][A-Za-z0-9-]{0,62}\z'
+            PatternHint = 'letters, digits and hyphens only, starting with a letter or a digit, 63 characters at most: the first part of the SharePoint address (contoso for contoso.sharepoint.com), not a URL'
+            Description = 'Name of the tenant: the first part of the SharePoint address (`contoso` for `contoso.sharepoint.com`).'
+        }
+        @{
+            Section = 'Shared'; Name = 'OutputFolder'; Type = 'Path'; Kind = 'Folder'; UsedIn = $inventory
+            Default = 'Reports'; DefaultText = '`Reports`'
+            Description = 'Folder where the reports are written. It is created when missing. A relative path is relative to the folder of the settings file. Keep it outside the repository: the reports hold the names of sites and of people.'
+        }
+        @{
+            Section = 'Shared'; Name = 'RefusedTenants'; Type = 'StringList'; UsedIn = $inventory; AllowEmpty = $true
+            Pattern = '\A[A-Za-z0-9][A-Za-z0-9-]{0,62}\z'
+            PatternHint = 'letters, digits and hyphens only, starting with a letter or a digit, 63 characters at most: the first part of the SharePoint address (contoso for contoso.sharepoint.com), not a URL'
+            Default = @(); DefaultText = '`@()`'
+            Description = 'Tenant names that the tool refuses, in addition to the built-in list (`microsoft`, `microsoftonline`), which cannot be removed.'
+        }
+        @{
+            Section = 'Inventory'; Name = 'UsageReport'; Type = 'Path'; Kind = 'File'; MustExist = $true; RequiredIn = $inventory; UsedIn = $inventory
+            Description = 'The export of the SharePoint site usage report (`SharePointSiteUsageDetail*.csv`) of the Microsoft 365 admin center. The report must show the names of the sites and of their owners: the option that conceals them in all reports must be off (see [Getting Started](Getting-Started)). A relative path is relative to the folder of the settings file.'
+        }
+    )
+
+    $template = [ordered]@{
+        Section     = ''
+        Name        = ''
+        Type        = 'String'
+        Default     = $null
+        DefaultText = '(none)'
+        RequiredIn  = @()
+        UsedIn      = @()
+        Min         = $null
+        Max         = $null
+        Pattern     = ''
+        PatternHint = ''
+        Values      = @()
+        Kind        = ''
+        MustExist   = $false
+        AllowEmpty  = $false
+        NoEcho      = $false
+        Description = ''
+    }
+
+    foreach ($definition in $definitions) {
+        $row = [ordered]@{}
+        foreach ($property in $template.Keys) {
+            if ($definition.ContainsKey($property)) {
+                $row[$property] = $definition[$property]
+            }
+            else {
+                $row[$property] = $template[$property]
+            }
+        }
+
+        [PSCustomObject]$row
+    }
+}
