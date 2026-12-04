@@ -26,6 +26,10 @@
 
         For now the phase stops there, and says so: the checks through the tenant are added by the next features.
 
+        With Inventory.VerifyOwners the owners of the kept sites are verified through Microsoft Graph (see Invoke-SPSSunsetOwnerCheck): a browser window opens,
+        the token is checked for the app, the tenant and the permission, and each owner is read once, read-only. A classic site whose owner is not verified
+        (not found, a guest, disabled, no mail address, or not readable) is REVIEW-NO-OWNER. Without it, the phase signs in nowhere.
+
         Returns an object with the tenant name, the full path of the usage report, the number of sites in it (RowCount), the number of
         them that are deleted (DeletedRowCount), the refresh date (ReportRefreshDate) and the period in days (ReportPeriod) that the
         report states, the number of sites of each verdict (VerdictCount), the number of classic sites of each family (FamilyCount), the
@@ -79,6 +83,20 @@
         Write-Warning -Message $warning
     }
 
+    # The owners are verified through the tenant only when the settings say so, and before the counts are told, so that they are the final ones. A sign-in
+    # that cannot be made, or that is not the right one, stops the phase here, before any file is written.
+    $ownerCounts = $null
+    if ($setting.Inventory.VerifyOwners -eq $true) {
+        $owners = @($summary.Site | Where-Object { $_.OwnerStatus -ceq 'Account' } | ForEach-Object { $_.OwnerPrincipalName })
+        Write-Information -MessageData "Verifying the owners through Microsoft Graph: $($owners.Count) site(s) have an owner with an address. A browser window opens: sign in with an account of the tenant '$($setting.TenantName)'."
+        $table = Invoke-SPSSunsetOwnerCheck -PrincipalName $owners -TenantName $setting.TenantName -ClientId $setting.ClientId
+        $merged = Merge-SPSSunsetOwnerVerification -Site @($summary.Site) -Verification $table
+        $summary.Site = $merged.Site
+        $summary.VerdictCount['CLASSIC'] -= $merged.ClassicToReview
+        $summary.VerdictCount['REVIEW-NO-OWNER'] += $merged.ClassicToReview
+        $ownerCounts = @($merged.Site | Where-Object { $_.OwnerVerification -cne 'NotChecked' } | Group-Object -Property OwnerVerification | Sort-Object -Property Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', '
+    }
+
     $count = $summary.RowCount
     $deleted = $summary.DeletedRowCount
     $refresh = $summary.ReportRefreshDate
@@ -108,7 +126,13 @@
 
     $file = @($kept) | Export-SPSSunsetInventory -OutputFolder $setting.OutputFolder -Delimiter $setting.CsvDelimiterChar -GeneratedOn $Now
     Write-Information -MessageData "Inventory file: '$file' ($($kept.Count) site(s))."
-    Write-Information -MessageData 'The owners are not checked through the tenant yet. Nothing was changed in the tenant.'
+    if ($null -ne $ownerCounts) {
+        $whatWasChecked = if ($ownerCounts) { $ownerCounts } else { 'none' }
+        Write-Information -MessageData "Owners verified through Microsoft Graph: $whatWasChecked. Nothing was changed in the tenant."
+    }
+    else {
+        Write-Information -MessageData 'The owners were not verified through the tenant (Inventory.VerifyOwners is off): the report says what it says. Nothing was changed in the tenant.'
+    }
 
     [PSCustomObject]@{
         TenantName        = $setting.TenantName

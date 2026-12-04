@@ -4,7 +4,7 @@
 
 The steps of the tool that go through your tenant sign in with a Microsoft Entra app registration that you create once: PnP.PowerShell no longer brings an app of its own. A script does it in one guided run. This page says what the script does, so that a security team can review it, and how to do the same by hand.
 
-**The tool does not call Microsoft Graph yet.** Today it reads the usage report that a person exports, and what the report says. The app is registered now, with the permissions of the features that are planned, so that it does not have to be registered again when they arrive.
+**The tool calls Microsoft Graph only to verify the owners of the kept sites, and only when `Inventory.VerifyOwners` is `$true`.** Otherwise it reads the usage report that a person exports, and what the report says, and signs in nowhere. The app is registered with the permissions of the features that are planned too, so that it does not have to be registered again when they arrive.
 
 ## The script
 
@@ -38,7 +38,7 @@ The script requests exactly these, and nothing else. They are **delegated and re
 | Resource | Permission | Type | Status | Used by | What the tool uses it for |
 |----------|------------|------|--------|---------|---------------------------|
 | Graph | `Reports.Read.All` | Delegated | Planned | Reading the usage report through Graph | Lets the tool read the SharePoint site usage report through Microsoft Graph, as the person who signs in, instead of an export that a person downloads. Read-only. Planned: the tool reads the exported file today. The person who signs in needs a role that may read the reports (for example Reports Reader or Global Reader). |
-| Graph | `User.Read.All` | Delegated | Planned | Checking the owners of the sites | Lets the tool read the accounts of the owners of the kept sites (whether the account exists, is enabled, is a member or a guest, and its mail address), as the person who signs in, to check that an owner can be written to. Read-only. Planned (issue 16): the tool reads what the usage report says about the owner today. |
+| Graph | `User.Read.All` | Delegated | Used | Verifying the owners of the kept sites (Inventory.VerifyOwners) | Lets the tool read the accounts of the owners of the kept sites (whether the account exists, is enabled, is a member or a guest, and its mail address, one request for each owner, in batches of 20), as the person who signs in, to check that an owner can be written to. Read-only: only GET requests of /users are sent, and a check in the tool refuses anything else. Used only when the setting Inventory.VerifyOwners is on. |
 
 A permission whose status is **Planned** is requested for a feature that is not there yet. It is added to the table in the pull request of the feature that needs it, and the status becomes **Used** when the feature arrives.
 
@@ -59,7 +59,7 @@ When the consent cannot be given, the app is created all the same. Ask an admini
 }
 ```
 
-See the [Configuration](Configuration) page. The tool does not use `ClientId` yet.
+To verify the owners, add `VerifyOwners = $true` to the `Inventory` section (see the [Configuration](Configuration) page). The tool then opens a browser window: sign in with an account of the tenant of `TenantName`. It checks the token before it reads anything: the app must be the `ClientId`, the tenant must be the one of `TenantName`, and the token must hold `User.Read.All`.
 
 ## Without the script
 

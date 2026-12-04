@@ -75,6 +75,11 @@
         OwnerStatus           = $owner.Status
         OwnerMailable         = $owner.Mailable
         OwnerAddress          = $owner.Address
+        OwnerVerification     = 'NotChecked'
+        OwnerMail             = ''
+        OwnerEnabled          = $null
+        OwnerUserType         = ''
+        OwnerLicensed         = $null
         LastActivityDate      = $activity.LastActivityDate
         LastActivityKnown     = $activity.Known
         DaysSinceLastActivity = $activity.DaysSinceLastActivity

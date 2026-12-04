@@ -14,7 +14,7 @@
     # Required. The first part of your SharePoint address: contoso for contoso.sharepoint.com.
     TenantName     = 'contoso'
 
-    # Application (client) ID of the Microsoft Entra app that the tool signs in with, once the checks through the tenant arrive.
+    # Application (client) ID of the Microsoft Entra app that the tool signs in with. Required when Inventory.VerifyOwners is $true.
     # src/Register-SPSClassicSunsetApp.ps1 creates the app and shows this value (see the App-Registration page of the wiki).
     # ClientId       = '11111111-2222-3333-4444-555555555555'
 
@@ -40,5 +40,9 @@
         # Required. The export of the SharePoint site usage report of the Microsoft 365 admin
         # center. The names of the sites and of their owners must not be concealed.
         UsageReport = 'SharePointSiteUsageDetail.csv'
+
+        # Verify the owners of the kept sites through Microsoft Graph (read-only, a browser window opens, ClientId is required). Off by default: the
+        # tool then reads the report only and signs in nowhere.
+        # VerifyOwners = $false
     }
 }

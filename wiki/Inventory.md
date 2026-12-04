@@ -26,7 +26,12 @@ The Inventory phase writes one CSV file, `inventory-<time of the run>.csv` (for 
 | `OwnerDisplayName` | Text | The name of the owner, as the report writes it. |
 | `OwnerPrincipalName` | Text | The sign-in name of the owner, as the report writes it. |
 | `OwnerStatus` | Text | What the report says about the owner: Account, Guest, Concealed, NoAddress, NoOwner or Invalid (see the Verdicts page). |
-| `OwnerMailable` | Boolean | True when the owner has an address that can be written to, as far as the report says. |
+| `OwnerMailable` | Boolean | True when the owner has an address that can be written to: as far as the report says, or, when the owners were verified, as far as Microsoft Graph says. |
+| `OwnerVerification` | Text | What Microsoft Graph says about the owner: Verified, NotFound, Guest, Disabled, NoMail or Error. NotChecked when the owners were not verified (the setting `Inventory.VerifyOwners` is off) or when the report gives no address to ask about. |
+| `OwnerMail` | Text | The mail address of the owner as Microsoft Graph gives it, in lowercase. It may differ from the sign-in name. Empty unless the owner is Verified. |
+| `OwnerEnabled` | Boolean | True when the account of the owner is enabled, according to Microsoft Graph. Empty when it was not verified. |
+| `OwnerUserType` | Text | The kind of account of the owner according to Microsoft Graph (Member or Guest). Empty when it was not verified. |
+| `OwnerLicensed` | Boolean | True when the account of the owner has a license, according to Microsoft Graph, for information: an account of a person is usually licensed, and a service account often is not. It decides nothing. |
 | `LastActivity` | Date | The last activity date of the report. Empty when the report gives none: that is not a proof of inactivity. |
 | `DaysSinceLastActivity` | WholeNumber | The days of the calendar between LastActivity and the day of the run. Empty when LastActivity is. |
 | `StorageUsedMB` | Megabytes | The storage in use, in whole megabytes. |

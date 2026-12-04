@@ -138,6 +138,7 @@
     }
 
     $effective = @{ Shared = [ordered]@{}; Inventory = [ordered]@{} }
+    $provided = @{}
     foreach ($row in $schema) {
         $source = $raw[$row.Section]
         $label = if ($row.Section -eq 'Shared') { $row.Name } else { "$($row.Section).$($row.Name)" }
@@ -163,6 +164,7 @@
             }
         }
 
+        $provided[$label] = $isProvided
         if ($row.RequiredIn -contains $Phase -and -not $isProvided) {
             $problems.Add("${label}: required for the $Phase phase.")
         }
@@ -178,6 +180,14 @@
     $shared.RefusedTenants = $refused
     if ($shared.TenantName -and (Test-SPSSunsetRefusedTenant -TenantName $shared.TenantName -RefusedTenant $refused)) {
         $problems.Add("TenantName: the tenant '$($shared.TenantName)' is refused. The tool never runs on the Microsoft corporate tenants or on a tenant listed in RefusedTenants.")
+    }
+
+    if ($effective.Inventory['VerifyOwners'] -eq $true -and -not $provided['ClientId']) {
+        $problems.Add('ClientId: required when Inventory.VerifyOwners is $true, because the owners are verified through Microsoft Graph with the app of the tenant. Register the app with src/Register-SPSClassicSunsetApp.ps1 (see the App-Registration page of the wiki).')
+    }
+
+    if ($effective.Inventory['VerifyOwners'] -ne $true -and $provided['ClientId']) {
+        Write-Verbose -Message 'ClientId is given and Inventory.VerifyOwners is not $true: the ClientId is not used.'
     }
 
     if ($problems.Count -gt 0) {

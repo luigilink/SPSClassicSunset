@@ -31,10 +31,10 @@ Microsoft is retiring the classic experiences of SharePoint Online step by step.
 ## Requirements
 
 - **PowerShell 7.4 or later** and **PnP.PowerShell 3.x**.
-- **A Microsoft Entra app registration** for the sign-in (only for the checks through the tenant, which are not there yet).
+- **A Microsoft Entra app registration** for the sign-in (only to verify the owners).
 - **Usage reports that show names.** In the Microsoft 365 admin center, under **Settings > Org settings > Services > Reports**, the option that conceals user, group and site names in all reports (its label reads *Conceal user, group, and site names in all reports*, or *Display concealed user, group, and site names in all reports*, depending on the admin center) must be **off**. If it is on, the reports have no site address and no readable owner, and the tool stops. The change reaches the reports at the next refresh of the report, not at once.
 - **A role that can read the reports and the sites**, for instance Reports Reader and SharePoint Administrator.
-- **For the checks through the tenant (later):** the app registration that `src/Register-SPSClassicSunsetApp.ps1` creates, with read-only delegated permissions (see the [App registration](https://github.com/luigilink/SPSClassicSunset/wiki/App-Registration) page). The Inventory phase does not need it today.
+- **To verify the owners through Microsoft Graph (optional, off by default):** the app registration that `src/Register-SPSClassicSunsetApp.ps1` creates, with read-only delegated permissions (see the [App registration](https://github.com/luigilink/SPSClassicSunset/wiki/App-Registration) page), and `VerifyOwners = $true` in the settings. Without it the Inventory phase signs in nowhere.
 
 ## Usage
 

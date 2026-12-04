@@ -66,8 +66,14 @@ Describe 'The permissions of the app' {
         }
     }
 
-    It 'says that the permissions are planned while the tool does not call Graph' {
-        @($script:Permissions | Where-Object { $_.Status -ne 'Planned' }) | Should -HaveCount 0
+    It 'says which permission is used, and by which feature, and which one is only planned' {
+        $byName = @{}
+        foreach ($permission in $script:Permissions) { $byName[$permission.Name] = $permission }
+
+        $byName['User.Read.All'].Status | Should -BeExactly 'Used'
+        $byName['User.Read.All'].UsedBy | Should -BeLike '*Inventory.VerifyOwners*'
+        $byName['User.Read.All'].Reason | Should -BeLike '*only GET requests of /users are sent*'
+        $byName['Reports.Read.All'].Status | Should -BeExactly 'Planned'
     }
 
     It 'has no permission twice' {
@@ -504,7 +510,7 @@ Describe 'Format-SPSSunsetAppResult' {
         $text = (@(& $script:Module { param($p, $r) Format-SPSSunsetAppResult -Plan $p -Result $r } $plan $result)) -join "`n"
 
         $text | Should -BeLike "*TenantName = 'contoso'*ClientId   = '11111111-2222-3333-4444-555555555555'*"
-        $text | Should -BeLike '*does not call Microsoft Graph yet*'
+        $text | Should -BeLike '*uses the ClientId only when Inventory.VerifyOwners is $true*signs in nowhere*'
         $text | Should -BeLike '*no key to keep*'
     }
 }
