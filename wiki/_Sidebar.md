@@ -4,6 +4,7 @@
 - [🚀 Getting Started](Getting-Started)
 - [⚙️ Configuration](Configuration)
 - [🚦 Verdicts](Verdicts)
+- [📄 Inventory file](Inventory)
 - [🧭 Design decisions](Design-Decisions)
 - [📦 Release Process](Release-Process)
 

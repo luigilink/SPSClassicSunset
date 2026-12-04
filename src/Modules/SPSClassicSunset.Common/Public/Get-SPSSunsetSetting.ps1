@@ -19,8 +19,8 @@
         - the tenant must not be one of the refused tenants.
 
         Returns an object with the effective settings (defaults applied, paths resolved): the shared
-        settings, then the section of each phase, plus Phase, ConfigPath, ConfigFolder, TenantUrl
-        and AdminUrl.
+        settings, then the section of each phase, plus Phase, ConfigPath, ConfigFolder, TenantUrl,
+        AdminUrl and CsvDelimiterChar (the separator of the CSV files that the tool writes, as one character).
 
         .PARAMETER Path
         Path of the settings file.
@@ -185,6 +185,16 @@
         throw "The settings file '$fileName' has $($problems.Count) problem(s):`n$($lines -join "`n")"
     }
 
+    $delimiterChar = switch ($shared.CsvDelimiter) {
+        'Culture' {
+            # The list separator of the culture, when it is one that a CSV file can use: another one (a space, a longer text) is a comma.
+            $separator = [System.Globalization.CultureInfo]::CurrentCulture.TextInfo.ListSeparator
+            if ($separator -ceq ';') { [System.Char]';' } else { [System.Char]',' }
+        }
+        'Tab' { [System.Char]"`t" }
+        default { [System.Char]$shared.CsvDelimiter }
+    }
+
     $result = [ordered]@{
         Phase        = $Phase
         ConfigPath   = $configPath
@@ -197,6 +207,7 @@
         $result[$name] = $shared[$name]
     }
 
+    $result['CsvDelimiterChar'] = $delimiterChar
     $result['Inventory'] = [PSCustomObject]$effective.Inventory
 
     [PSCustomObject]$result

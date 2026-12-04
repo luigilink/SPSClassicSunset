@@ -287,7 +287,7 @@ Describe 'The settings schema' {
     }
 
     It 'gives a default that its own rules accept: <Name>' -ForEach @(
-        @{ Name = 'RefusedTenants' }, @{ Name = 'CsvDateFormats' }, @{ Name = 'MaxReportAgeDays' }
+        @{ Name = 'RefusedTenants' }, @{ Name = 'CsvDateFormats' }, @{ Name = 'MaxReportAgeDays' }, @{ Name = 'CsvDelimiter' }
     ) {
         $row = $script:Schema | Where-Object { $_.Name -eq $Name }
         $result = & $script:Module { param($r, $f) Resolve-SPSSunsetSettingValue -Row $r -Value $r.Default -BaseFolder $f } $row $TestDrive
@@ -300,10 +300,12 @@ Describe 'The settings schema' {
         @{ Name = 'RefusedTenants'; Expected = '`@()`' }
         @{ Name = 'CsvDateFormats'; Expected = '`@()`' }
         @{ Name = 'MaxReportAgeDays'; Expected = '`7`' }
+        @{ Name = 'CsvDelimiter'; Expected = '`Culture`' }
     ) {
         $row = $script:Schema | Where-Object { $_.Name -eq $Name }
         $text = switch ($row.Type) {
             'StringList' { '`@(' + ((@($row.Default) | ForEach-Object { "'$_'" }) -join ', ') + ')`' }
+            'Choice' { '`' + $row.Default + '`' }
             'Int' { '`' + [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0}', $row.Default) + '`' }
             default { '`' + $row.Default + '`' }
         }

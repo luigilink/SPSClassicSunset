@@ -40,6 +40,11 @@
             Description = 'Folder where the reports are written. It is created when missing. A relative path is relative to the folder of the settings file. Keep it outside the repository: the reports hold the names of sites and of people.'
         }
         @{
+            Section = 'Shared'; Name = 'CsvDelimiter'; Type = 'Choice'; UsedIn = $inventory
+            Values = @('Culture', ',', ';', 'Tab'); Default = 'Culture'; DefaultText = '`Culture`'
+            Description = 'Separator of the CSV files the tool writes: `Culture` (the list separator of the current culture when it is a comma or a semicolon, a semicolon for French and German, a comma otherwise), `,`, `;` or `Tab`. The tool reads any of them.'
+        }
+        @{
             Section = 'Shared'; Name = 'CsvDateFormats'; Type = 'StringList'; UsedIn = $inventory; AllowEmpty = $true
             Default = @(); DefaultText = '`@()`'
             Description = 'Extra date formats accepted in the CSV files you provide, for example `dd/MM/yyyy`, for a file that a spreadsheet saved again. ISO 8601 dates (`2026-10-26`), which the reports of Microsoft 365 use, are always accepted. The value `Culture` also accepts the date patterns of the current culture. The tool never guesses a format, because a day and a month swapped would change how long a site has been inactive.'

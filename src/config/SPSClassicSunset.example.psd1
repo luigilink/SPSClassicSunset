@@ -23,6 +23,9 @@
     # Tenant names that the tool refuses, in addition to microsoft and microsoftonline.
     # RefusedTenants = @()
 
+    # Separator of the CSV files that the tool writes: Culture (a semicolon for French and German, a comma otherwise), ',', ';' or 'Tab'.
+    # CsvDelimiter = 'Culture'
+
     # Extra date formats for a CSV file that a spreadsheet saved again, for example dd/MM/yyyy.
     # The dates of the reports of Microsoft 365 (2026-10-26) are always accepted.
     # CsvDateFormats = @()

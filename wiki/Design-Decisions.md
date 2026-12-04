@@ -10,6 +10,7 @@ This page records the main decisions behind SPSClassicSunset and the facts they 
 | D4 | Classic sites and enrichment | A catalog of the template labels decides what is classic; owners and activity only for the sites that are kept |
 | D5 | Who decides | A person reviews the list and the mailing before anything is sent |
 | D6 | Tests and CI | Offline Pester 6 tests, Windows and Linux CI |
+| D7 | The inventory file | One CSV that opens in Excel, the same on every machine, never a formula, never half written, never in a repository |
 
 ## D1 - Name, license, versions
 
@@ -67,3 +68,13 @@ This page records the main decisions behind SPSClassicSunset and the facts they 
 ## D6 - Tests and CI
 
 - Offline Pester 6 tests with made-up fixtures (`contoso`, made-up GUIDs), on Windows and Linux, and PSScriptAnalyzer on `src` and `tools`.
+
+## D7 - The inventory file
+
+- **One line per kept site.** The file lists the classic sites and the sites to review, with the verdict, the family and the reason. The sites that are left out are not in it. The columns are a table of the module, and the Inventory page of the wiki is generated from it (a test fails when it is out of date).
+- **Made for Excel, the same on every machine.** UTF-8 with a byte order mark, Windows line endings, and the separator of the `CsvDelimiter` setting: `Culture` (the default) is a semicolon for French and German and a comma otherwise, because a French Excel does not split a file on commas. Dates are ISO 8601, the time of the run is `20261028T163000Z`, sizes are whole megabytes, numbers have digits only: nothing depends on the culture of the machine that wrote the file. Excel shows an ISO date in the format of its language and may write it back in that format, which `CsvDateFormats` reads.
+- **Unknown is empty, never 0.** A last activity or a size that the report does not give is an empty cell. `0` says that the value is known, and a person who filters on inactivity must not find a site that has no data among the sites that were never active.
+- **A text from the tenant is never a formula.** The name of an owner and the note of a site are chosen by people, so they can be anything. A text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe (CSV injection, CWE-1236).
+- **A half-written file is never left.** Each line is written as its site arrives, so that the memory does not depend on the size of the inventory, to a partial file that is moved to its name only when it is complete. A record that cannot be written, a full disk or Ctrl+C leaves no file that a reader would take for the whole inventory. A character that UTF-8 cannot hold (half of a surrogate pair) is written as U+FFFD, because one odd name must not stop an inventory.
+- **Never overwritten.** The file may have been reviewed. A run that starts in the same second as an earlier one stops.
+- **Personal data stays out of the repository.** The file holds the names and the sign-in names of the owners. The output folder is checked before the report is read (which takes a while): a folder inside a repository (a `.git` entry at any level, a worktree included) or inside the folder of the tool stops the tool, and the folder is judged by where it leads, every link followed. The `.gitignore` also blocks `*.csv` and `Reports/`, but that is a second line, not the first.

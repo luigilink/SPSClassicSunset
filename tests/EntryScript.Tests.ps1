@@ -89,14 +89,57 @@ Describe 'SPSClassicSunset.ps1' {
             ($result.Info -join "`n") | Should -BeLike '*The usage report has 2 site(s), 1 of them deleted. It was refreshed on 2026-10-26, over 30 days.*'
             ($result.Info -join "`n") | Should -BeLike '*Classic sites: 0.*'
             ($result.Info -join "`n") | Should -BeLike '*Kept sites: 1. Owner with an address that can be written to: 1. Without: 0. Last activity not given by the report: 0.*'
-            ($result.Info -join "`n") | Should -BeLike '*The owners are not checked through the tenant yet, and the inventory file is not written yet: nothing was written.*'
+            ($result.Info -join "`n") | Should -BeLike "*Inventory file: '*inventory-*.csv' (1 site(s)).*"
+            ($result.Info -join "`n") | Should -BeLike '*The owners are not checked through the tenant yet. Nothing was changed in the tenant.*'
         }
 
-        It 'writes nothing in the output folder' {
+        It 'writes the inventory file in the output folder, and nothing else' {
             $run = New-RunFolder
 
             $null = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
 
+            $files = @(Get-ChildItem -LiteralPath $run.Reports -File)
+            $files | Should -HaveCount 1
+            $files[0].Name | Should -BeLike 'inventory-*Z.csv'
+        }
+
+        It 'writes the inventory file where the settings say, and reads back what it wrote' {
+            $run = New-RunFolder -Settings "OutputFolder = 'out/deeper'; CsvDelimiter = ';'"
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @(
+                (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki'; 'Storage Used (Byte)' = '3145728' })
+            )
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+            $file = Get-ChildItem -LiteralPath (Join-Path -Path $run.Folder -ChildPath 'out/deeper') -File | Select-Object -First 1
+            $lines = [System.IO.File]::ReadAllText($file.FullName).Split("`r`n", [System.StringSplitOptions]::RemoveEmptyEntries)
+
+            $result.ExitCode | Should -Be 0
+            $lines | Should -HaveCount 2
+            $lines[0] | Should -BeLike 'Url;SiteId;Verdict;Family;Template;*;GeneratedOn'
+            $lines[1] | Should -BeLike 'https://contoso.sharepoint.com/sites/ClassicDemo01;11111111-2222-3333-4444-555555555555;CLASSIC;Publishing;Enterprise Wiki;*;3;*'
+        }
+
+        It 'exits with 1 before it reads the report when the output folder is inside a repository, and writes nothing' {
+            $run = New-RunFolder
+            $repository = Join-Path -Path $run.Folder -ChildPath 'a-repository'
+            $null = New-Item -Path (Join-Path -Path $repository -ChildPath '.git') -ItemType Directory -Force
+            Set-Content -LiteralPath $run.Config -Encoding utf8 -Value "@{ TenantName = 'contoso'; OutputFolder = 'a-repository/Reports'; Inventory = @{ UsageReport = 'usage.csv' } }"
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike 'SPSClassicSunset stopped: The folder*is inside a repository*names and the addresses of people*OutputFolder*'
+            ($result.Info -join "`n") | Should -Not -BeLike '*Reading the usage report*'
+            Test-Path -LiteralPath (Join-Path -Path $repository -ChildPath 'Reports') | Should -BeFalse
+        }
+
+        It 'exits with 1 and writes nothing when the report is refused: no inventory file of a report that conceals the names' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @((New-UsageRow @{ 'Site URL' = '' }))
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
             Test-Path -LiteralPath $run.Reports | Should -BeFalse
         }
 
