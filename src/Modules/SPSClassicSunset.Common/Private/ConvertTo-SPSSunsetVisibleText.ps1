@@ -6,8 +6,8 @@
 
         .DESCRIPTION
         A column named Site<U+00AD>Id is displayed as SiteId, so a message that says that SiteId is missing
-        from "Url, SiteId, LockedOn" looks absurd. With this function the same message says
-        "Url, Site\u00ADId, LockedOn", and the reader can see what is wrong with the header. A combining mark (the
+        from "Url, SiteId, Owner" looks absurd. With this function the same message says
+        "Url, Site\u00ADId, Owner", and the reader can see what is wrong with the header. A combining mark (the
         dot above that turns a capital I into a dotted one) is drawn on the letter before it, so it is written
         out as well.
 

@@ -20,6 +20,10 @@
     # Tenant names that the tool refuses, in addition to microsoft and microsoftonline.
     # RefusedTenants = @()
 
+    # Extra date formats for a CSV file that a spreadsheet saved again, for example dd/MM/yyyy.
+    # The dates of the reports of Microsoft 365 (2026-10-26) are always accepted.
+    # CsvDateFormats = @()
+
     # ---- Inventory phase ------------------------------------------------------------
 
     Inventory      = @{

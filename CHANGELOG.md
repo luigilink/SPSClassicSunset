@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Reading of the SharePoint site usage report (#5). The Inventory phase reads the export `SharePointSiteUsageDetail*.csv` of the
+  Microsoft 365 admin center one site at a time, so that a report of 260,000 sites does not fill the memory (35 seconds for 259,000
+  sites). The structure is read strictly: a quote that is never closed, text after a closing quote, a row that is cut short or has a
+  value too many, a value under a column without a name, two columns with the same name, a column that lacks or that only looks like a
+  required one (a soft hyphen, a zero-width space) stop the tool and name the file and the line. The encoding is read as Excel
+  writes it: UTF-8 with or without a byte order mark, UTF-16, and Windows-1252 for a file without a mark that is not UTF-8, but a byte
+  that does not fit after a byte order mark stops the tool instead of being replaced. The separator (comma, semicolon, tab, `sep=`
+  line) is found from the header, and the blank lines and the empty rows that Excel adds are ignored. Each cell gets its type without
+  depending on the culture: ISO dates (`CsvDateFormats` names the other formats that a spreadsheet may have written), flags (`True`,
+  `False`, `VRAI`, `WAHR`...) and whole numbers written with digits only (a size that Excel rewrote as `1,07E+12` is refused).
+  The setting `CsvDateFormats` is new.
 - Entry script `src/SPSClassicSunset.ps1` (#4), with two parameters, `-ConfigFile` and `-Phase` (`Inventory`). The phase is the public function
   `Invoke-SPSSunsetInventory` of the module, so that it is tested offline. The script writes what it did as information (hidden with
   `-InformationAction SilentlyContinue`) and exits with `0` when the phase ended as planned, or with `1` on any error, after a message that

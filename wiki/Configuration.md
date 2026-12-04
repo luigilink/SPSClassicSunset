@@ -27,6 +27,7 @@ Written at the top of the file.
 |---------|------|---------|-------------|---------|-------------|
 | `TenantName` | text | (none) | Inventory | Inventory | Name of the tenant: the first part of the SharePoint address (`contoso` for `contoso.sharepoint.com`). |
 | `OutputFolder` | folder path | `Reports` | no | Inventory | Folder where the reports are written. It is created when missing. A relative path is relative to the folder of the settings file. Keep it outside the repository: the reports hold the names of sites and of people. |
+| `CsvDateFormats` | list of texts | `@()` | no | Inventory | Extra date formats accepted in the CSV files you provide, for example `dd/MM/yyyy`, for a file that a spreadsheet saved again. ISO 8601 dates (`2026-10-26`), which the reports of Microsoft 365 use, are always accepted. The value `Culture` also accepts the date patterns of the current culture. The tool never guesses a format, because a day and a month swapped would change how long a site has been inactive. |
 | `RefusedTenants` | list of texts | `@()` | no | Inventory | Tenant names that the tool refuses, in addition to the built-in list (`microsoft`, `microsoftonline`), which cannot be removed. |
 
 ## Inventory section
