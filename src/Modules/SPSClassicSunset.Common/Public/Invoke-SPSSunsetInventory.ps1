@@ -16,12 +16,16 @@
         modern, or a site of the service such as the app catalog) or REVIEW-... (a person looks at it). A template that the catalog does not
         know is never dropped: it is REVIEW-UNKNOWN-TEMPLATE, and the phase names it.
 
-        For now the phase stops after counting the verdicts, and says so: the owners and the inventory file are added by the next features.
+        Each site that is kept (CLASSIC or REVIEW-...) is given what the report says about its owner (an address that can be written to, a guest, no
+        address...) and about its last activity. A classic site without an address is REVIEW-NO-ADDRESS, and one whose owner cannot be written to is REVIEW-NO-OWNER. The owners are not checked through
+        the tenant yet: the report cannot tell a person from a shared account or a disabled account.
+
+        For now the phase stops after counting, and says so: the checks through the tenant and the inventory file are added by the next features.
 
         Returns an object with the tenant name, the full path of the usage report, the number of sites in it (RowCount), the number of
         them that are deleted (DeletedRowCount), the refresh date (ReportRefreshDate) and the period in days (ReportPeriod) that the
-        report states, the number of sites of each verdict (VerdictCount), the number of classic sites of each family (FamilyCount), and the
-        templates that the catalog does not know (UnknownTemplate).
+        report states, the number of sites of each verdict (VerdictCount), the number of classic sites of each family (FamilyCount), the
+        templates that the catalog does not know (UnknownTemplate), and the records of the sites that are kept (Site).
 
         .PARAMETER ConfigFile
         The settings file (.psd1).
@@ -51,7 +55,7 @@
     Write-Information -MessageData "SPSClassicSunset inventory: the settings of '$($setting.ConfigPath)' are valid (tenant '$($setting.TenantName)')."
     Write-Information -MessageData "Reading the usage report '$report'."
 
-    $summary = Measure-SPSSunsetUsageReport -Path $report -DateFormat $setting.CsvDateFormats
+    $summary = Measure-SPSSunsetUsageReport -Path $report -DateFormat $setting.CsvDateFormats -Now $Now
     $name = Split-Path -Path $report -Leaf
     if ($summary.RowCount -eq 0) {
         throw "The usage report '$name' has no row. Download the report again from the Microsoft 365 admin center (Reports > Usage > SharePoint)."
@@ -77,8 +81,9 @@
 
     $verdict = $summary.VerdictCount
     $families = @($summary.FamilyCount.Keys | ForEach-Object { "$_ $($summary.FamilyCount[$_])" }) -join ', '
-    $familyText = if ($verdict['CLASSIC'] -gt 0) { " ($families)" } else { '' }
-    Write-Information -MessageData "Classic sites: $($verdict['CLASSIC'])$familyText."
+    $classic = $verdict['CLASSIC'] + $verdict['REVIEW-NO-OWNER'] + $verdict['REVIEW-NO-ADDRESS']
+    $classicText = if ($classic -gt 0) { " ($families), $($verdict['REVIEW-NO-ADDRESS']) of them without an address, $($verdict['REVIEW-NO-OWNER']) without an owner to write to" } else { '' }
+    Write-Information -MessageData "Classic sites: $classic$classicText."
     Write-Information -MessageData "To review: $($verdict['REVIEW-TEAM-SITE']) team site(s) that may be classic or modern, $($verdict['REVIEW-SPECIAL-TEMPLATE']) of a special template, $($verdict['REVIEW-UNKNOWN-TEMPLATE']) of a template that the tool does not know, $($verdict['REVIEW-UNKNOWN-STATE']) that the report does not say are deleted or not."
     Write-Information -MessageData "Left out: $($verdict['SKIP-MODERN']) modern site(s), $($verdict['SKIP-SYSTEM']) site(s) of the service, $($verdict['SKIP-DELETED']) deleted site(s)."
     if ($summary.UnknownTemplate.Count -gt 0) {
@@ -86,7 +91,12 @@
         Write-Warning -Message "The report names templates that the tool does not know, so their sites are to review: $names. Tell the project, so that the catalog is completed."
     }
 
-    Write-Information -MessageData 'The owners are not read yet, and the inventory file is not written yet: nothing was written.'
+
+    $kept = @($summary.Site)
+    $mailable = @($kept | Where-Object { $_.OwnerMailable }).Count
+    $unknownActivity = @($kept | Where-Object { -not $_.LastActivityKnown }).Count
+    Write-Information -MessageData "Kept sites: $($kept.Count). Owner with an address that can be written to: $mailable. Without: $($kept.Count - $mailable). Last activity not given by the report: $unknownActivity."
+    Write-Information -MessageData 'The owners are not checked through the tenant yet, and the inventory file is not written yet: nothing was written.'
 
     [PSCustomObject]@{
         TenantName        = $setting.TenantName
@@ -98,5 +108,6 @@
         VerdictCount      = $summary.VerdictCount
         FamilyCount       = $summary.FamilyCount
         UnknownTemplate   = $summary.UnknownTemplate
+        Site              = $summary.Site
     }
 }
