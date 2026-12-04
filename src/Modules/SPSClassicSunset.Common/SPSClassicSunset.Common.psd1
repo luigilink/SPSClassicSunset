@@ -9,7 +9,9 @@
 
     PowerShellVersion = '7.4'
 
-    FunctionsToExport = @()
+    FunctionsToExport = @(
+        'Get-SPSSunsetSetting'
+    )
 
     CmdletsToExport   = @()
     VariablesToExport = @()

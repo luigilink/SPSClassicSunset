@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Settings file (#3): a PowerShell data file read with `Import-PowerShellDataFile` (no code runs) and checked as a whole by
+  `Get-SPSSunsetSetting`, with every problem reported at once. A schema is the single source of truth: an unknown setting stops
+  the tool (the message suggests the closest name and says when a setting is in the wrong section), types are strict (a boolean
+  is `$true` or `$false`, never the text `'false'`), a relative path is relative to the folder of the file, a key that looks like a
+  password or a secret is refused, and the Microsoft corporate tenants (`microsoft`, `microsoftonline`) and the ones of
+  `RefusedTenants` are refused. Names are compared one character at a time: `TenantName` is ASCII (the Kelvin sign and a dotted
+  capital I are refused) and a hidden character in the name of a setting stops the tool instead of dropping the setting.
+  The first settings are `TenantName`, `OutputFolder`, `RefusedTenants` and `Inventory.UsageReport`. The Configuration page of the wiki is
+  generated from the schema by `tools/Update-Documentation.ps1`, and a test fails when it is out of date.
 - Project skeleton: CI workflows (Pester on Windows and Linux, PSScriptAnalyzer, release, wiki sync), contribution
   files, issue and pull request templates, security policy, the common module `SPSClassicSunset.Common` (empty for now)
   and the first wiki pages.
