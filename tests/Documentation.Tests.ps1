@@ -9,6 +9,7 @@ Describe 'The generated wiki pages' {
         @{ Name = 'Configuration'; Generator = 'Get-SPSSunsetConfigurationPage' }
         @{ Name = 'Verdicts'; Generator = 'Get-SPSSunsetVerdictPage' }
         @{ Name = 'Inventory'; Generator = 'Get-SPSSunsetInventoryPage' }
+        @{ Name = 'App-Registration'; Generator = 'Get-SPSSunsetAppRegistrationPage' }
     ) {
         $path = Join-Path -Path $script:WikiFolder -ChildPath "$Name.md"
         Test-Path -LiteralPath $path | Should -BeTrue -Because "wiki/$Name.md must exist: run tools/Update-Documentation.ps1"
@@ -47,12 +48,20 @@ Describe 'The generated wiki pages' {
         }
     }
 
+    It 'documents every permission of the app' {
+        $page = Get-Content -LiteralPath (Join-Path -Path $script:WikiFolder -ChildPath 'App-Registration.md') -Raw
+        foreach ($row in @(& $script:Module { Get-SPSSunsetAppPermission })) {
+            $page | Should -Match ([regex]::Escape("``$($row.Name)``")) -Because "the page must document $($row.Name)"
+        }
+    }
+
     It 'is linked from the sidebar and the home page' {
         foreach ($file in '_Sidebar.md', 'Home.md') {
             $text = Get-Content -LiteralPath (Join-Path -Path $script:WikiFolder -ChildPath $file) -Raw
             $text | Should -Match 'Configuration' -Because "$file must link to the Configuration page"
             $text | Should -Match 'Verdicts' -Because "$file must link to the Verdicts page"
             $text | Should -Match 'Inventory' -Because "$file must link to the Inventory page"
+            $text | Should -Match 'App-Registration' -Because "$file must link to the App-Registration page"
         }
     }
 }

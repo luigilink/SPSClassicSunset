@@ -35,6 +35,10 @@
             Description = 'Name of the tenant: the first part of the SharePoint address (`contoso` for `contoso.sharepoint.com`).'
         }
         @{
+            Section = 'Shared'; Name = 'ClientId'; Type = 'Guid'; UsedIn = @()
+            Description = 'Application (client) ID of the Microsoft Entra app registration that the tool signs in with. The setup script `src/Register-SPSClassicSunsetApp.ps1` creates the app and shows it (see the [App registration](App-Registration) page). Not used yet: the tool reads the usage report that you export, and the checks through the tenant (the owners, the `Team Site` template) will use it.'
+        }
+        @{
             Section = 'Shared'; Name = 'OutputFolder'; Type = 'Path'; Kind = 'Folder'; UsedIn = $inventory
             Default = 'Reports'; DefaultText = '`Reports`'
             Description = 'Folder where the reports are written. It is created when missing. A relative path is relative to the folder of the settings file. Keep it outside the repository: the reports hold the names of sites and of people.'
