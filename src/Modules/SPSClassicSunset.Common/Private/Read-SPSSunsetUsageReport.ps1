@@ -24,7 +24,12 @@
         ExternalSharing, UnmanagedDevicePolicy, GeoLocation, FileCount, ActiveFileCount, PageViewCount, VisitedPageCount,
         AnonymousLinkCount, CompanyLinkCount, SecureLinkForGuestCount, SecureLinkForMemberCount, StorageUsedBytes,
         StorageAllocatedBytes, ReportPeriod, RootWebTemplate and OwnerPrincipalName. A date, a flag or a number that the cell leaves
-        empty is $null, except IsDeleted, which is $false. A column that the file does not have is $null.
+        empty is $null, and so is IsDeleted: a cell that does not say whether the site is deleted is not a site that is not deleted. A column
+        that the file does not have is $null.
+
+        A text cell is trimmed of the spaces, tabs and line breaks of ASCII only. The other spaces (a non-breaking space, a thin space) are
+        characters of the text: removing them would turn a label, an address or a name into another, and the text would be read as it was
+        not written.
 
         The records are written as the file is read, one at a time: on a report of 260,000 sites, a consumer that works on each record
         (ForEach-Object) holds one in memory. Do not collect the records in a foreach statement over this function, which waits for all of
@@ -87,6 +92,7 @@
 
     # The same date, flag or size comes back on many rows: each text is read once. One table per kind of value.
     $cache = @{ Date = @{}; Flag = @{}; Number = @{}; Deleted = @{} }
+    $asciiSpace = [System.Char[]](' ', "`t", "`r", "`n")
     $position = $null
     $state = @{}
 
@@ -111,13 +117,13 @@
         for ($column = 0; $column -lt $spec.Count; $column++) {
             $item = $spec[$column]
             if ($position[$column] -lt 0) {
-                $record[$item.Property] = if ($item.Kind -eq 'Deleted') { $false } else { $null }
+                $record[$item.Property] = $null
                 continue
             }
 
             $text = $row[$position[$column]]
             switch ($item.Kind) {
-                'Text' { $record[$item.Property] = $text.Trim() }
+                'Text' { $record[$item.Property] = $text.Trim($asciiSpace) }
                 'Id' { $record[$item.Property] = ConvertTo-SPSSunsetId -Value $text }
                 default {
                     $table = $cache[$item.Kind]
@@ -134,8 +140,7 @@
                         }
                     }
 
-                    $value = $table[$text]
-                    $record[$item.Property] = if ($item.Kind -eq 'Deleted') { $value -eq $true } else { $value }
+                    $record[$item.Property] = $table[$text]
                 }
             }
         }

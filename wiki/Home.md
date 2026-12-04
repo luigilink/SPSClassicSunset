@@ -15,5 +15,6 @@ SPSClassicSunset is a PowerShell tool (PnP.PowerShell) that inventories the clas
 
 * [Getting Started](./Getting-Started)
 * [Configuration](./Configuration)
+* [Verdicts](./Verdicts)
 * [Design decisions](./Design-Decisions)
 * [Release process](./Release-Process)

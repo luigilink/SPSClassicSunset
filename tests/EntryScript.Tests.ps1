@@ -87,7 +87,8 @@ Describe 'SPSClassicSunset.ps1' {
             $result.Errors | Should -HaveCount 0
             $result.Info[0] | Should -BeLike "SPSClassicSunset inventory: the settings of '*contoso.psd1' are valid (tenant 'contoso')."
             ($result.Info -join "`n") | Should -BeLike '*The usage report has 2 site(s), 1 of them deleted. It was refreshed on 2026-10-26, over 30 days.*'
-            ($result.Info -join "`n") | Should -BeLike '*The classic sites are not selected yet: nothing was written.*'
+            ($result.Info -join "`n") | Should -BeLike '*Classic sites: 0.*'
+            ($result.Info -join "`n") | Should -BeLike '*The owners are not read yet, and the inventory file is not written yet: nothing was written.*'
         }
 
         It 'writes nothing in the output folder' {
@@ -173,6 +174,55 @@ Describe 'SPSClassicSunset.ps1' {
             $result.ExitCode | Should -Be 1
             $result.Errors[0] | Should -BeLike "SPSClassicSunset stopped: The usage report 'usage.csv' conceals the names: 2 of its 2 site(s) have no address*Nothing was changed in the tenant*"
             Test-Path -LiteralPath $run.Reports | Should -BeFalse
+        }
+
+        It 'counts the classic sites by family, the sites to review and the sites that are left out' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @(
+                (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki' })
+                (New-UsageRow @{ 'Root Web Template' = 'Publishing Site' })
+                (New-UsageRow @{ 'Root Web Template' = 'Blog' })
+                (New-UsageRow @{ 'Root Web Template' = 'Team Site' })
+                (New-UsageRow @{ 'Root Web Template' = 'Group' })
+                (New-UsageRow @{ 'Root Web Template' = 'App Catalog Site' })
+                (New-UsageRow @{ 'Root Web Template' = 'Blog'; 'Is Deleted' = 'True' })
+            )
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+            $text = $result.Info -join "`n"
+
+            $result.ExitCode | Should -Be 0
+            $text | Should -BeLike '*Classic sites: 3 (Publishing 2, Collaboration 1, Content 0).*'
+            $text | Should -BeLike '*To review: 1 team site(s) that may be classic or modern, 0 of a special template, 0 of a template that the tool does not know, 0 that the report does not say are deleted or not.*'
+            $text | Should -BeLike '*Left out: 1 modern site(s), 1 site(s) of the service, 1 deleted site(s).*'
+        }
+
+        It 'counts a site whose Is Deleted cell is empty as to review, not as classic' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @(
+                (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki'; 'Is Deleted' = '' })
+                (New-UsageRow @{ 'Root Web Template' = 'Enterprise Wiki' })
+            )
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+            $text = $result.Info -join "`n"
+
+            $text | Should -BeLike '*Classic sites: 1 (Publishing 1, Collaboration 0, Content 0).*'
+            $text | Should -BeLike '*1 that the report does not say are deleted or not.*'
+        }
+
+        It 'names the templates that it does not know, in a warning, and still exits with 0' {
+            $run = New-RunFolder
+            Write-UsageReport -Path (Join-Path -Path $run.Folder -ChildPath 'usage.csv') -Row @(
+                (New-UsageRow @{ 'Root Web Template' = 'Mystery' })
+                (New-UsageRow @{ 'Root Web Template' = "Gr$([char]0xE9)ro" })
+            )
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+            $warning = @($result.Other | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object { $_.Message }) -join "`n"
+
+            $result.ExitCode | Should -Be 0
+            $warning | Should -BeLike "*templates that the tool does not know*'Gr\u00E9ro' (1)*'Mystery' (1)*"
         }
 
         It 'exits with 1, with the file, the line and the column, when the usage report holds a value that cannot be read' {

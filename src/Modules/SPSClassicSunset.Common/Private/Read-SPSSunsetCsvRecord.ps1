@@ -143,7 +143,9 @@
             throw "The file '$name' has no header line."
         }
 
-        $names = @($header | ForEach-Object { $_.Trim() })
+        # A name is trimmed of the spaces of ASCII only: a non-breaking space at its end would otherwise make Site Id{NBSP} into Site Id.
+        $asciiSpace = [System.Char[]](' ', "`t", "`r", "`n")
+        $names = @($header | ForEach-Object { $_.Trim($asciiSpace) })
         $width = $names.Count
         $seen = [System.Collections.Generic.HashSet[System.String]]::new([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($column in $names) {
@@ -155,7 +157,7 @@
         # A header that looks like a wanted column without being spelled like it: the information would be lost without a message.
         $lookalike = {
             param($Text)
-            [System.Text.RegularExpressions.Regex]::Replace([System.Text.RegularExpressions.Regex]::Replace($Text, '[\p{Cc}\p{Cf}]', ''), '\p{Zs}', ' ')
+            [System.Text.RegularExpressions.Regex]::Replace([System.Text.RegularExpressions.Regex]::Replace($Text, '[\p{Cc}\p{Cf}]', ''), '\p{Zs}', ' ').Trim($asciiSpace)
         }
 
         foreach ($wanted in @($RequiredColumn) + @($OptionalColumn)) {

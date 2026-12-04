@@ -1,0 +1,73 @@
+﻿function Get-SPSSunsetVerdictPage {
+    <#
+        .SYNOPSIS
+        Builds the text of the Verdicts page of the wiki from the verdict catalog and the template catalog.
+
+        .DESCRIPTION
+        The page is generated, so that a verdict or a template cannot exist without its documentation. tools/Update-Documentation.ps1 writes it,
+        and a test fails when the committed page differs from this text. The text uses LF line endings.
+
+        .EXAMPLE
+        Get-SPSSunsetVerdictPage
+    #>
+    [CmdletBinding()]
+    [OutputType([System.String])]
+    param ()
+
+    $tick = [System.Char]96
+    $lines = [System.Collections.Generic.List[System.String]]::new()
+
+    $lines.Add('# Verdicts')
+    $lines.Add('')
+    $lines.Add('> This page is generated from the verdict catalog and the template catalog of the module. Do not edit it by hand: change the catalogs, then run `tools/Update-Documentation.ps1`. A test fails when this page is out of date.')
+    $lines.Add('')
+    $lines.Add('Every site of the usage report gets a verdict, and never none: an action (`CLASSIC`), a `SKIP-...` (nothing to do, with the reason) or a `REVIEW-...` (a person must look at it).')
+    $lines.Add('')
+    $lines.Add('## Verdicts')
+    $lines.Add('')
+    $lines.Add('| Verdict | Meaning |')
+    $lines.Add('|---------|---------|')
+    foreach ($row in Get-SPSSunsetVerdictCatalog) {
+        $lines.Add("| $tick$($row.Verdict)$tick | $($row.Meaning) |")
+    }
+
+    $lines.Add('')
+    $lines.Add('## How the verdict is decided')
+    $lines.Add('')
+    $lines.Add('1. A site that is deleted is `SKIP-DELETED`, whatever its template.')
+    $lines.Add('2. A site for which the report does not say whether it is deleted (the `Is Deleted` cell is empty) is `REVIEW-UNKNOWN-STATE`, whatever its template: only a site that is known not to be deleted can be `CLASSIC`.')
+    $lines.Add('3. Otherwise the label of its template (the `Root Web Template` column of the report) is looked up in the table below, one character at a time, whatever the case. Only the spaces, the tabs and the line breaks of ASCII around the label are ignored: a non-breaking space, a zero-width space or a soft hyphen is a character of the label, so a label that has one is not the label that it looks like, and an empty label is unknown.')
+    $lines.Add('4. A classic template gives `CLASSIC`, with its family. A modern template gives `SKIP-MODERN`, a template of the service gives `SKIP-SYSTEM`, `Team Site` gives `REVIEW-TEAM-SITE` and a special template gives `REVIEW-SPECIAL-TEMPLATE`.')
+    $lines.Add('5. A label that is not in the table gives `REVIEW-UNKNOWN-TEMPLATE`. The tool names it in a warning, so that the table is completed: a site is never dropped without a verdict.')
+    $lines.Add('')
+    $lines.Add('The report names a template with its label in English, not with its code. The code, when it is known, is in the note.')
+    $lines.Add('')
+    $lines.Add('## Families of the classic sites')
+    $lines.Add('')
+    $lines.Add('- **Publishing:** the publishing sites and the wikis, which run on the classic publishing features.')
+    $lines.Add('- **Collaboration:** the team-like classic sites (blog, project site, community site and portal, the classic team site of the SharePoint Online configuration).')
+    $lines.Add('- **Content:** the document center and the records center.')
+    $lines.Add('')
+    $lines.Add('## Templates')
+    $lines.Add('')
+    $lines.Add('| Template (label of the report) | Kind | Family | Verdict | Note |')
+    $lines.Add('|--------------------------------|------|--------|---------|------|')
+    $catalog = @(Get-SPSSunsetTemplateCatalog)
+    foreach ($row in $catalog) {
+        $verdict = (Get-SPSSunsetSiteVerdict -Template $row.Template -IsDeleted $false -Catalog $catalog).Verdict
+        $family = if ($row.Family) { $row.Family } else { '' }
+        $lines.Add("| $tick$($row.Template)$tick | $($row.Kind) | $family | $tick$verdict$tick | $($row.Note) |")
+    }
+
+    $lines.Add('')
+    $lines.Add('## What the kinds mean')
+    $lines.Add('')
+    $lines.Add('- **Classic:** a site that runs on a classic experience. It is kept in the inventory.')
+    $lines.Add('- **Modern:** a modern site. It is left out.')
+    $lines.Add('- **System:** a site of the service, that a tenant has once and that nobody retires (the admin site, the app catalog, the My Site host...). It is never kept, never listed for an action, and never mailed about.')
+    $lines.Add('- **TeamSite:** the label `Team Site` does not say whether the site is a classic team site or a modern one without a Microsoft 365 group. A person looks at it.')
+    $lines.Add('- **Special:** a known template that is neither plainly classic nor plainly modern. A person decides.')
+    $lines.Add('')
+
+    $lines -join "`n"
+}
