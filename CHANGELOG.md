@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
 ### Added
 
 - App registration (#10). `src/Register-SPSClassicSunsetApp.ps1` registers the Microsoft Entra app that the tool signs in with, in one guided run: the plan

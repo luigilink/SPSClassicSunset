@@ -116,7 +116,20 @@ Describe 'SPSClassicSunset.Common module' {
         (Import-PowerShellDataFile -Path $script:ManifestPath).PowerShellVersion | Should -Be '7.4'
     }
 
-    It 'keeps the version at 0.0.0 until a release' {
-        (Import-PowerShellDataFile -Path $script:ManifestPath).ModuleVersion | Should -Be '0.0.0'
+    It 'has a version that is the one of the last release of the change log: the manifest is the single source of truth' {
+        $version = (Import-PowerShellDataFile -Path $script:ManifestPath).ModuleVersion
+        $log = Get-Content -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath '../CHANGELOG.md')
+        $released = @($log | Where-Object { $_ -match '^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$' } | ForEach-Object { $Matches[1] })
+
+        $version | Should -Match '\A\d+\.\d+\.\d+\z'
+        $released | Should -Not -HaveCount 0
+        $version | Should -BeExactly $released[0] -Because 'ModuleVersion changes on a release branch, with the heading of the change log'
+    }
+
+    It 'keeps an Unreleased heading above the last release in the change log' {
+        $log = Get-Content -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath '../CHANGELOG.md')
+        $headings = @($log | Where-Object { $_ -match '^## \[' })
+
+        $headings[0] | Should -BeExactly '## [Unreleased]'
     }
 }
