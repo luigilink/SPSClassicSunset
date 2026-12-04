@@ -1,0 +1,218 @@
+﻿BeforeAll {
+    $script:Manifest = Join-Path -Path $PSScriptRoot -ChildPath '../src/Modules/SPSClassicSunset.Common/SPSClassicSunset.Common.psd1'
+    $script:Module = Import-Module -Name $script:Manifest -Force -PassThru
+    $script:Script = (Resolve-Path -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath '../src/SPSClassicSunset.ps1')).ProviderPath
+    $script:Pwsh = (Get-Process -Id $PID).Path
+
+    # Runs the script in this process and gives its exit code, the lines of information that it wrote and its errors.
+    function script:Invoke-EntryScript {
+        param([hashtable]$Parameter)
+
+        $global:LASTEXITCODE = $null
+        $output = @(& $script:Script @Parameter 2>&1 3>&1 6>&1)
+        [PSCustomObject]@{
+            ExitCode = $global:LASTEXITCODE
+            Info     = @($output | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { "$($_.MessageData)" })
+            Errors   = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$($_.Exception.Message)" })
+            Other    = @($output | Where-Object { $_ -isnot [System.Management.Automation.InformationRecord] -and $_ -isnot [System.Management.Automation.ErrorRecord] })
+        }
+    }
+
+    # A folder with a settings file and the usage report that it names.
+    function script:New-RunFolder {
+        param([string]$Settings = '')
+
+        $folder = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path $folder -ItemType Directory
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'usage.csv') -Value 'x'
+        $config = Join-Path -Path $folder -ChildPath 'contoso.psd1'
+        Set-Content -LiteralPath $config -Encoding utf8 -Value "@{ TenantName = 'contoso'; Inventory = @{ UsageReport = 'usage.csv' }; $Settings }"
+        [PSCustomObject]@{ Folder = $folder; Config = $config; Reports = (Join-Path -Path $folder -ChildPath 'Reports') }
+    }
+}
+
+Describe 'SPSClassicSunset.ps1' {
+    Context 'What it is' {
+        It 'requires PowerShell 7.4, as PnP.PowerShell 3.x does' {
+            @(Get-Content -LiteralPath $script:Script | Where-Object { $_ -match '^#Requires' }) | Should -Be @('#Requires -Version 7.4')
+        }
+
+        It 'has no parameter but the settings file and the phase: what a run can do is written in a file that can be reviewed' {
+            $names = @((Get-Command -Name $script:Script).Parameters.Keys | Where-Object { $_ -notin [System.Management.Automation.Cmdlet]::CommonParameters })
+
+            $names | Should -Be @('ConfigFile', 'Phase')
+        }
+
+        It 'takes Inventory as the phase, and nothing else' {
+            $set = (Get-Command -Name $script:Script).Parameters['Phase'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
+
+            @($set.ValidValues) | Should -Be @('Inventory')
+            { & $script:Script -ConfigFile 'settings.psd1' -Phase 'Scan' } | Should -Throw
+        }
+
+        It 'requires both parameters' {
+            foreach ($name in 'ConfigFile', 'Phase') {
+                (Get-Command -Name $script:Script).Parameters[$name].Attributes.Mandatory | Should -Contain $true
+            }
+        }
+
+        It 'explains itself and its two parameters' {
+            $help = Get-Help -Name $script:Script -Full
+
+            $help.Synopsis | Should -Not -BeNullOrEmpty
+            foreach ($name in 'ConfigFile', 'Phase') {
+                (@($help.parameters.parameter | Where-Object { $_.name -eq $name }).description.Text -join '') | Should -Not -BeNullOrEmpty -Because $name
+            }
+
+            @($help.examples.example) | Should -Not -HaveCount 0
+        }
+
+        It 'is a few lines: the phase is a public function of the module, so that it is tested offline' {
+            @(Get-Content -LiteralPath $script:Script).Count | Should -BeLessThan 80
+            (Get-Content -LiteralPath $script:Script -Raw) | Should -Match 'Invoke-SPSSunsetInventory'
+        }
+    }
+
+    Context 'The Inventory phase' {
+        It 'checks the settings, tells how it went, and exits with 0' {
+            $run = New-RunFolder
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 0
+            $result.Errors | Should -HaveCount 0
+            $result.Info[0] | Should -BeLike "SPSClassicSunset inventory: the settings of '*contoso.psd1' are valid (tenant 'contoso')."
+            ($result.Info -join "`n") | Should -BeLike '*nothing was read from the report and nothing was written*'
+        }
+
+        It 'writes nothing in the output folder' {
+            $run = New-RunFolder
+
+            $null = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            Test-Path -LiteralPath $run.Reports | Should -BeFalse
+        }
+
+        It 'shows no line when it is asked not to' {
+            # SilentlyContinue hides the lines on the screen, but the redirection of the test still reads the stream: Ignore does not write them at all.
+            $run = New-RunFolder
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory'; InformationAction = 'Ignore' }
+
+            $result.ExitCode | Should -Be 0
+            $result.Info | Should -HaveCount 0
+        }
+
+        It 'shows the information unless the person who runs it asks otherwise: <Name>' -ForEach @(
+            @{ Name = 'nothing asked'; Extra = @{}; Shown = $true }
+            @{ Name = 'Continue'; Extra = @{ InformationAction = 'Continue' }; Shown = $true }
+            @{ Name = 'Ignore'; Extra = @{ InformationAction = 'Ignore' }; Shown = $false }
+        ) {
+            $run = New-RunFolder
+
+            $result = Invoke-EntryScript -Parameter (@{ ConfigFile = $run.Config; Phase = 'Inventory' } + $Extra)
+
+            ($result.Info.Count -gt 0) | Should -Be $Shown
+        }
+
+        It 'takes the settings file as it was typed, a relative path included' {
+            $run = New-RunFolder
+            Push-Location -LiteralPath $run.Folder
+            try {
+                $result = Invoke-EntryScript -Parameter @{ ConfigFile = './contoso.psd1'; Phase = 'Inventory' }
+            }
+            finally {
+                Pop-Location
+            }
+
+            $result.ExitCode | Should -Be 0
+        }
+
+        It 'exits with 1, writes the message, and says that nothing was changed, when the settings file is not there' {
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = (Join-Path -Path $TestDrive -ChildPath 'no-such-file.psd1'); Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors | Should -HaveCount 1
+            $result.Errors[0] | Should -BeLike 'SPSClassicSunset stopped: *no-such-file*Nothing was changed in the tenant: the inventory only reads. Fix the problem and run it again.'
+        }
+
+        It 'exits with 1 and names the setting when a setting is wrong' {
+            $run = New-RunFolder -Settings 'NoSuchSetting = 1'
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike 'SPSClassicSunset stopped: *NoSuchSetting*'
+            Test-Path -LiteralPath $run.Reports | Should -BeFalse
+        }
+
+        It 'exits with 1 and refuses a Microsoft tenant' {
+            $run = New-RunFolder
+            Set-Content -LiteralPath $run.Config -Encoding utf8 -Value "@{ TenantName = 'microsoft'; Inventory = @{ UsageReport = 'usage.csv' } }"
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike '*is refused*'
+        }
+
+        It 'exits with 1 and says which file is missing when the usage report is not there' {
+            $run = New-RunFolder
+            Remove-Item -LiteralPath (Join-Path -Path $run.Folder -ChildPath 'usage.csv')
+
+            $result = Invoke-EntryScript -Parameter @{ ConfigFile = $run.Config; Phase = 'Inventory' }
+
+            $result.ExitCode | Should -Be 1
+            $result.Errors[0] | Should -BeLike '*Inventory.UsageReport*was not found*usage.csv*'
+        }
+    }
+
+    Context 'As a process of its own' {
+        It 'exits with 0 for a valid run' {
+            $run = New-RunFolder
+
+            $output = & $script:Pwsh -NoProfile -File $script:Script -ConfigFile $run.Config -Phase Inventory 6>&1 2>&1 | Out-String
+
+            $LASTEXITCODE | Should -Be 0
+            $output | Should -BeLike '*the settings of*are valid*'
+        }
+
+        It 'exits with 1 and says which file is missing' {
+            $missing = Join-Path -Path $TestDrive -ChildPath 'no-such-file.psd1'
+
+            $output = & $script:Pwsh -NoProfile -File $script:Script -ConfigFile $missing -Phase Inventory 2>&1 | Out-String
+
+            $LASTEXITCODE | Should -Be 1
+            $output | Should -BeLike '*SPSClassicSunset stopped:*no-such-file.psd1*Nothing was changed in the tenant*'
+        }
+
+        It 'exits with a code that is not 0 when a parameter is missing' {
+            $null = & $script:Pwsh -NoProfile -NonInteractive -File $script:Script -Phase Inventory 2>&1
+
+            $LASTEXITCODE | Should -Not -Be 0
+        }
+
+        It 'exits with a code that is not 0 for a phase that does not exist' {
+            $null = & $script:Pwsh -NoProfile -NonInteractive -File $script:Script -ConfigFile 'x.psd1' -Phase Scan 2>&1
+
+            $LASTEXITCODE | Should -Not -Be 0
+        }
+    }
+}
+
+Describe 'Invoke-SPSSunsetInventory' {
+    It 'gives the tenant and the usage report of the settings' {
+        $run = New-RunFolder
+
+        $result = Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue
+
+        $result.TenantName | Should -Be 'contoso'
+        $result.UsageReport | Should -Be (Join-Path -Path $run.Folder -ChildPath 'usage.csv')
+    }
+
+    It 'stops on a wrong setting, with the message of the settings' {
+        $run = New-RunFolder -Settings 'NoSuchSetting = 1'
+
+        { Invoke-SPSSunsetInventory -ConfigFile $run.Config -InformationAction SilentlyContinue } | Should -Throw -ExpectedMessage '*Unknown setting*NoSuchSetting*'
+    }
+}

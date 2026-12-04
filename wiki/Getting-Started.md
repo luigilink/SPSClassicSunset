@@ -8,6 +8,18 @@
 - **A Microsoft Entra app registration** for the sign-in.
 - **A role that can read the reports and the sites**, for instance Reports Reader and SharePoint Administrator.
 
+## Run
+
+```powershell
+# Once: copy the example settings file and fill it in (see the Configuration page)
+Copy-Item ./src/config/SPSClassicSunset.example.psd1 ./contoso.psd1
+
+# Inventory (read-only): nothing is changed in the tenant and no mail is sent
+pwsh ./src/SPSClassicSunset.ps1 -ConfigFile ./contoso.psd1 -Phase Inventory
+```
+
+The script has two parameters. Everything else is a setting in the `.psd1` file (see [Configuration](Configuration)). Its exit code is `0` when the phase ended as planned and `1` on an error, after a message that starts with `SPSClassicSunset stopped:`. It writes what it did as information; `-InformationAction SilentlyContinue` hides it.
+
 ## Show the names in the usage reports
 
 The inventory starts from the SharePoint site usage report. When the tenant conceals the names in its reports, the report has no site address and no readable owner (the site name and the owner are hashed, and some exports have a zeroed site ID), so it cannot be used.

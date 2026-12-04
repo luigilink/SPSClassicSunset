@@ -11,6 +11,7 @@
 
     FunctionsToExport = @(
         'Get-SPSSunsetSetting'
+        'Invoke-SPSSunsetInventory'
     )
 
     CmdletsToExport   = @()
