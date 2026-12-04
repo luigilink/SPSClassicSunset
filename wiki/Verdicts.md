@@ -9,6 +9,7 @@ Every site of the usage report gets a verdict, and never none: an action (`CLASS
 | Verdict | Meaning |
 |---------|---------|
 | `CLASSIC` | The site runs on a classic experience. It is kept in the inventory, with its family (Publishing, Collaboration or Content). |
+| `REVIEW-NO-OWNER` | A classic site whose owner cannot be written to from what the report says: no address, a guest, an address that is not valid, or a name that is concealed. It keeps its family. A person finds an owner. |
 | `SKIP-DELETED` | The site is deleted. Nothing to do, and what is missing on its row does not say that the names are concealed. |
 | `SKIP-MODERN` | A modern site (a Microsoft 365 group site, a communication site, a channel site). Nothing to do. |
 | `SKIP-SYSTEM` | A site of the service (the admin site, the app catalog, the My Site host...). The tool never keeps it, never lists it for an action and never mails about it. |
@@ -24,8 +25,26 @@ Every site of the usage report gets a verdict, and never none: an action (`CLASS
 3. Otherwise the label of its template (the `Root Web Template` column of the report) is looked up in the table below, one character at a time, whatever the case. Only the spaces, the tabs and the line breaks of ASCII around the label are ignored: a non-breaking space, a zero-width space or a soft hyphen is a character of the label, so a label that has one is not the label that it looks like, and an empty label is unknown.
 4. A classic template gives `CLASSIC`, with its family. A modern template gives `SKIP-MODERN`, a template of the service gives `SKIP-SYSTEM`, `Team Site` gives `REVIEW-TEAM-SITE` and a special template gives `REVIEW-SPECIAL-TEMPLATE`.
 5. A label that is not in the table gives `REVIEW-UNKNOWN-TEMPLATE`. The tool names it in a warning, so that the table is completed: a site is never dropped without a verdict.
+6. A site that is `CLASSIC` but whose owner cannot be written to from what the report says (see below) becomes `REVIEW-NO-OWNER`, and keeps its family.
 
 The report names a template with its label in English, not with its code. The code, when it is known, is in the note.
+
+## The owner and the last activity
+
+The usage report gives the sign-in name of the owner and a display name. The tool reads what the report says and asks the tenant nothing, so it cannot tell a person from a shared account and cannot tell that an account is disabled.
+
+| Status of the owner | Meaning | Can be written to |
+|---------------------|---------|-------------------|
+| `Account` | The sign-in name is an address (ASCII, `name@domain`) that is not the name of a guest. | yes |
+| `Guest` | The sign-in name holds `#EXT#`: an external account. | no |
+| `Concealed` | The sign-in name is a hash: the names are concealed in the report. | no |
+| `NoAddress` | The report gives a name but no address (a group, or an account that is gone). | no |
+| `NoOwner` | The report gives neither. | no |
+| `Invalid` | The sign-in name is not an address that the tool can use (spaces, hidden characters, characters that are not ASCII, no domain). | no |
+
+An address is never repaired or guessed: a mail that is read wrongly goes to somebody else.
+
+The last activity is the `Last Activity Date` of the report. A site without a date is a site for which the report has no data, not a site that was never active: the number of days is empty, and it is never read as a proof of inactivity. Days are counted in days of the calendar, in UTC, up to the date of the run, and never below zero.
 
 ## Families of the classic sites
 

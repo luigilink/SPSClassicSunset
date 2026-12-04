@@ -17,14 +17,21 @@
         catalog, zero included, FamilyCount has one per family of the classic sites, and UnknownTemplate lists the labels of the templates that
         are not in the catalog, with the number of sites of each (the 20 that have the most sites).
 
+        The sites that the inventory keeps (CLASSIC or a REVIEW-... verdict, see ConvertTo-SPSSunsetInventoryRecord) are given a record and kept, in Site:
+        they are a small part of the report, so the memory follows the number of classic sites and not the size of the tenant. The verdict counts are
+        those of the final verdicts, REVIEW-NO-OWNER included.
+
         Returns RowCount, DeletedRowCount, LiveRowCount, EmptyUrlCount, EmptySiteIdCount, HashedOwnerCount, FirstEmptyUrlLine, VerdictCount,
-        FamilyCount, UnknownTemplate, ReportRefreshDate and ReportPeriod (those of the first row, which the report repeats on every row).
+        FamilyCount, UnknownTemplate, Site, ReportRefreshDate and ReportPeriod (those of the first row, which the report repeats on every row).
 
         .PARAMETER Path
         Path of the usage report (CSV).
 
         .PARAMETER DateFormat
         Extra date formats from the CsvDateFormats setting.
+
+        .PARAMETER Now
+        The date of the run, in UTC, for the days since the last activity.
 
         .EXAMPLE
         Measure-SPSSunsetUsageReport -Path .\SharePointSiteUsageDetail.csv
@@ -41,7 +48,11 @@
         [AllowNull()]
         [AllowEmptyCollection()]
         [System.String[]]
-        $DateFormat = @()
+        $DateFormat = @(),
+
+        [Parameter()]
+        [System.DateTime]
+        $Now = [System.DateTime]::UtcNow
     )
 
     $hash = [System.Text.RegularExpressions.Regex]::new('\A[0-9A-Fa-f]{32}\z', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
@@ -61,6 +72,7 @@
 
     $verdictOf = @{}
     $unknown = @{}
+    $kept = [System.Collections.Generic.List[System.Object]]::new()
 
     Read-SPSSunsetUsageReport -Path $Path -DateFormat $DateFormat | ForEach-Object {
         $state = if ($_.IsDeleted -eq $true) { 'D' } elseif ($_.IsDeleted -eq $false) { 'L' } else { 'U' }
@@ -70,7 +82,14 @@
         }
 
         $verdict = $verdictOf[$verdictKey]
-        $verdictCount[$verdict.Verdict]++
+        $final = $verdict.Verdict
+        if ($final -ceq 'CLASSIC' -or $final.StartsWith('REVIEW-', [System.StringComparison]::Ordinal)) {
+            $record = ConvertTo-SPSSunsetInventoryRecord -Row $_ -Verdict $verdict -Now $Now
+            $kept.Add($record)
+            $final = $record.Verdict
+        }
+
+        $verdictCount[$final]++
         if ($verdict.Family) {
             $familyCount[$verdict.Family]++
         }
@@ -118,6 +137,7 @@
         VerdictCount      = $verdictCount
         FamilyCount       = $familyCount
         UnknownTemplate   = @($unknown.GetEnumerator() | Sort-Object -Property @{ Expression = { $_.Value }; Descending = $true }, @{ Expression = { $_.Key } } | Select-Object -First 20 | ForEach-Object { [PSCustomObject]@{ Template = $_.Key; Count = $_.Value } })
+        Site              = $kept.ToArray()
         ReportRefreshDate = $total.Refresh
         ReportPeriod      = $total.Period
     }

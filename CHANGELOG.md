@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Owners and last activity of the sites that are kept (#8, first part: what the report says). Each site that is `CLASSIC` or to review gets a record
+  with its address, template, verdict and family, what the report says about its owner and how long ago it was active. The owner has a status:
+  `Account` (an address in ASCII, `name@domain`, not a guest: it can be written to), `Guest` (`#EXT#`), `Concealed` (a hash), `NoAddress`, `NoOwner` or
+  `Invalid` (spaces, hidden characters, letters that are not ASCII, no domain: an address is never repaired or guessed). A classic site whose owner
+  cannot be written to is `REVIEW-NO-OWNER`, and keeps its family. The last activity is the `Last Activity Date` of the report, in days of the
+  calendar in UTC up to the date of the run; a site without a date is a site for which the report has no data, and its number of days is empty, never
+  read as a proof of inactivity. The phase counts the kept sites, the owners that can be written to and the sites without a last activity, and the
+  records are given to the next steps. The memory follows the number of kept sites, not the size of the tenant (1,863 kept sites for a report of 259,000,
+  read in 36 seconds). The report cannot tell a person from a shared account or say that an account is disabled: the check through the tenant is a
+  separate feature.
 - Detection of the classic sites (#7). Every site of the usage report gets a verdict from the label of its template (`Root Web Template`) and
   from whether it is deleted: `CLASSIC` (kept, with its family: Publishing, Collaboration or Content), `SKIP-DELETED`, `SKIP-MODERN`,
   `SKIP-SYSTEM` (the sites of the service: the app catalog, the admin site, the My Site host, the compliance policy center, eDiscovery... never

@@ -50,6 +50,10 @@ This page records the main decisions behind SPSClassicSunset and the facts they 
 - **Special templates are for a person.** The search centers, the Project Online sites and the classic video portal are not plainly classic or modern, and follow another end of life, or none: `REVIEW-SPECIAL-TEMPLATE`.
 - The labels are compared one character at a time, whatever the case and the culture (`OrdinalIgnoreCase`): a label with a hidden character is not the label that it looks like, and is unknown.
 
+- **The owner comes from the report first.** The report gives the sign-in name of the owner and a display name, and for most classic sites that is enough to write to: the owner is an address. The tool reads what the report says (`Account`, `Guest`, `Concealed`, `NoAddress`, `NoOwner`, `Invalid`) and asks the tenant nothing at this stage. An address is accepted only when it is plain ASCII `name@domain`: an address with a hidden character, a letter that is not ASCII or a space is `Invalid`, because a mail that is read wrongly goes to somebody else. A guest (`#EXT#`) is not an owner that a project writes to. A classic site whose owner cannot be written to is `REVIEW-NO-OWNER` and keeps its family.
+- **A missing activity date is not an inactive site.** The last activity is the `Last Activity Date` of the report. When the report gives none, the number of days is empty and the site is never read as inactive: the report may not have the data. Days are days of the calendar, in UTC, up to the date of the run, and never below zero.
+- **What the report cannot say is left to the tenant.** The report cannot tell a person from a shared account, nor say that an account is disabled, and it gives the same label to a classic team site and to a modern one without a group. These questions are settled through the tenant by separate features, for the kept sites only.
+
 ### Enrichment
 
 - The report finds the classic sites; owners and last activity are read only for those sites, so the cost follows the number of classic sites and not the size of the tenant.
