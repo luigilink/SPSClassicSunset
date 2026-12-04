@@ -12,12 +12,16 @@
         A report that conceals the names (half of the sites or more have no address) is refused, with the way to turn the option off; a
         report with fewer sites without an address, sites whose owner is a hash, or a report that is old is read, with a warning.
 
-        For now the phase stops after these checks, and says so: the detection of the classic sites, the owners and the inventory file are
-        added by the next features.
+        Every site gets a verdict from its template (see the Verdicts page of the wiki): CLASSIC (kept, with its family), SKIP-... (deleted,
+        modern, or a site of the service such as the app catalog) or REVIEW-... (a person looks at it). A template that the catalog does not
+        know is never dropped: it is REVIEW-UNKNOWN-TEMPLATE, and the phase names it.
+
+        For now the phase stops after counting the verdicts, and says so: the owners and the inventory file are added by the next features.
 
         Returns an object with the tenant name, the full path of the usage report, the number of sites in it (RowCount), the number of
-        them that are deleted (DeletedRowCount), and the refresh date (ReportRefreshDate) and the period in days (ReportPeriod) that the
-        report states.
+        them that are deleted (DeletedRowCount), the refresh date (ReportRefreshDate) and the period in days (ReportPeriod) that the
+        report states, the number of sites of each verdict (VerdictCount), the number of classic sites of each family (FamilyCount), and the
+        templates that the catalog does not know (UnknownTemplate).
 
         .PARAMETER ConfigFile
         The settings file (.psd1).
@@ -70,7 +74,19 @@
     $refreshText = if ($refresh) { $refresh.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture) } else { 'an unknown date' }
     $periodText = if ($period) { "$period days" } else { 'an unknown period' }
     Write-Information -MessageData "The usage report has $count site(s), $deleted of them deleted. It was refreshed on $refreshText, over $periodText."
-    Write-Information -MessageData 'The classic sites are not selected yet: nothing was written.'
+
+    $verdict = $summary.VerdictCount
+    $families = @($summary.FamilyCount.Keys | ForEach-Object { "$_ $($summary.FamilyCount[$_])" }) -join ', '
+    $familyText = if ($verdict['CLASSIC'] -gt 0) { " ($families)" } else { '' }
+    Write-Information -MessageData "Classic sites: $($verdict['CLASSIC'])$familyText."
+    Write-Information -MessageData "To review: $($verdict['REVIEW-TEAM-SITE']) team site(s) that may be classic or modern, $($verdict['REVIEW-SPECIAL-TEMPLATE']) of a special template, $($verdict['REVIEW-UNKNOWN-TEMPLATE']) of a template that the tool does not know."
+    Write-Information -MessageData "Left out: $($verdict['SKIP-MODERN']) modern site(s), $($verdict['SKIP-SYSTEM']) site(s) of the service, $($verdict['SKIP-DELETED']) deleted site(s)."
+    if ($summary.UnknownTemplate.Count -gt 0) {
+        $names = @($summary.UnknownTemplate | ForEach-Object { "'$(ConvertTo-SPSSunsetVisibleText -Text $_.Template -AsciiOnly)' ($($_.Count))" }) -join ', '
+        Write-Warning -Message "The report names templates that the tool does not know, so their sites are to review: $names. Tell the project, so that the catalog is completed."
+    }
+
+    Write-Information -MessageData 'The owners are not read yet, and the inventory file is not written yet: nothing was written.'
 
     [PSCustomObject]@{
         TenantName        = $setting.TenantName
@@ -79,5 +95,8 @@
         DeletedRowCount   = $deleted
         ReportRefreshDate = $refresh
         ReportPeriod      = $period
+        VerdictCount      = $summary.VerdictCount
+        FamilyCount       = $summary.FamilyCount
+        UnknownTemplate   = $summary.UnknownTemplate
     }
 }

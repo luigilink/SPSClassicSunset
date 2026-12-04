@@ -7,6 +7,7 @@
 Describe 'The generated wiki pages' {
     It 'has a committed <Name> page that matches the schema' -ForEach @(
         @{ Name = 'Configuration'; Generator = 'Get-SPSSunsetConfigurationPage' }
+        @{ Name = 'Verdicts'; Generator = 'Get-SPSSunsetVerdictPage' }
     ) {
         $path = Join-Path -Path $script:WikiFolder -ChildPath "$Name.md"
         Test-Path -LiteralPath $path | Should -BeTrue -Because "wiki/$Name.md must exist: run tools/Update-Documentation.ps1"
@@ -24,10 +25,25 @@ Describe 'The generated wiki pages' {
         }
     }
 
+    It 'documents every verdict of the catalog' {
+        $page = Get-Content -LiteralPath (Join-Path -Path $script:WikiFolder -ChildPath 'Verdicts.md') -Raw
+        foreach ($row in @(& $script:Module { Get-SPSSunsetVerdictCatalog })) {
+            $page | Should -Match ([regex]::Escape("``$($row.Verdict)``")) -Because "the page must document $($row.Verdict)"
+        }
+    }
+
+    It 'documents every template of the catalog' {
+        $page = Get-Content -LiteralPath (Join-Path -Path $script:WikiFolder -ChildPath 'Verdicts.md') -Raw
+        foreach ($row in @(& $script:Module { Get-SPSSunsetTemplateCatalog })) {
+            $page | Should -Match ([regex]::Escape("``$($row.Template)``")) -Because "the page must document $($row.Template)"
+        }
+    }
+
     It 'is linked from the sidebar and the home page' {
         foreach ($file in '_Sidebar.md', 'Home.md') {
             $text = Get-Content -LiteralPath (Join-Path -Path $script:WikiFolder -ChildPath $file) -Raw
             $text | Should -Match 'Configuration' -Because "$file must link to the Configuration page"
+            $text | Should -Match 'Verdicts' -Because "$file must link to the Verdicts page"
         }
     }
 }

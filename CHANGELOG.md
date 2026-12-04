@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Detection of the classic sites (#7). Every site of the usage report gets a verdict from the label of its template (`Root Web Template`) and
+  from whether it is deleted: `CLASSIC` (kept, with its family: Publishing, Collaboration or Content), `SKIP-DELETED`, `SKIP-MODERN`,
+  `SKIP-SYSTEM` (the sites of the service: the app catalog, the admin site, the My Site host, the compliance policy center, eDiscovery... never
+  kept, never listed for an action, never mailed about) or `REVIEW-...` (`REVIEW-TEAM-SITE`, because the report gives the label Team Site to a
+  classic team site and to a modern one without a group; `REVIEW-SPECIAL-TEMPLATE`; `REVIEW-UNKNOWN-TEMPLATE`). A label that the catalog does
+  not know is never dropped: its sites are to review and the tool names the label in a warning. Labels are compared one character at a time, so a
+  hidden character does not make a label into another. The phase counts the verdicts and the classic sites of each family. The templates and the
+  verdicts are two tables of the module, and the new Verdicts page of the wiki is generated from them.
 - Refusal of a usage report that conceals the names (#6). When the tenant conceals the names of the users, the groups and the sites in its
   reports, the report has no site address, the site IDs are zeros and the owners are hashes. The Inventory phase now stops when half of the
   sites that are not deleted, or more, have no address, and the message says how to turn the option off (Microsoft 365 admin center,

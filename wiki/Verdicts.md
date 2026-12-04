@@ -1,0 +1,74 @@
+# Verdicts
+
+> This page is generated from the verdict catalog and the template catalog of the module. Do not edit it by hand: change the catalogs, then run `tools/Update-Documentation.ps1`. A test fails when this page is out of date.
+
+Every site of the usage report gets a verdict, and never none: an action (`CLASSIC`), a `SKIP-...` (nothing to do, with the reason) or a `REVIEW-...` (a person must look at it).
+
+## Verdicts
+
+| Verdict | Meaning |
+|---------|---------|
+| `CLASSIC` | The site runs on a classic experience. It is kept in the inventory, with its family (Publishing, Collaboration or Content). |
+| `SKIP-DELETED` | The site is deleted. Nothing to do, and what is missing on its row does not say that the names are concealed. |
+| `SKIP-MODERN` | A modern site (a Microsoft 365 group site, a communication site, a channel site). Nothing to do. |
+| `SKIP-SYSTEM` | A site of the service (the admin site, the app catalog, the My Site host...). The tool never keeps it, never lists it for an action and never mails about it. |
+| `REVIEW-TEAM-SITE` | The label Team Site covers a classic team site and a modern team site without a Microsoft 365 group. A person (or a later check through the tenant) tells which. |
+| `REVIEW-SPECIAL-TEMPLATE` | A known template that is neither plainly classic nor plainly modern (a search center, a Project Online site, the classic video portal). A person decides. |
+| `REVIEW-UNKNOWN-TEMPLATE` | The label of the template is empty or is not in the catalog. The site is never dropped without a word: a person looks at it, and the catalog is completed. |
+
+## How the verdict is decided
+
+1. A site that is deleted is `SKIP-DELETED`, whatever its template.
+2. Otherwise the label of its template (the `Root Web Template` column of the report) is looked up in the table below, one character at a time, whatever the case. A label that has a hidden character in it, or that is empty, is not the label that it looks like.
+3. A classic template gives `CLASSIC`, with its family. A modern template gives `SKIP-MODERN`, a template of the service gives `SKIP-SYSTEM`, `Team Site` gives `REVIEW-TEAM-SITE` and a special template gives `REVIEW-SPECIAL-TEMPLATE`.
+4. A label that is not in the table gives `REVIEW-UNKNOWN-TEMPLATE`. The tool names it in a warning, so that the table is completed: a site is never dropped without a verdict.
+
+The report names a template with its label in English, not with its code. The code, when it is known, is in the note.
+
+## Families of the classic sites
+
+- **Publishing:** the publishing sites and the wikis, which run on the classic publishing features.
+- **Collaboration:** the team-like classic sites (blog, project site, community site and portal, the classic team site of the SharePoint Online configuration).
+- **Content:** the document center and the records center.
+
+## Templates
+
+| Template (label of the report) | Kind | Family | Verdict | Note |
+|--------------------------------|------|--------|---------|------|
+| `Enterprise Wiki` | Classic | Publishing | `CLASSIC` | ENTERWIKI#0, the classic wiki that runs on the publishing features. |
+| `Publishing Site` | Classic | Publishing | `CLASSIC` | PUBLISHING#0, the classic publishing site. |
+| `Publishing Site with Workflow` | Classic | Publishing | `CLASSIC` | CMSPUBLISHING#0, the classic publishing site with an approval workflow. |
+| `Publishing Portal` | Classic | Publishing | `CLASSIC` | BLANKINTERNETCONTAINER#0, the classic publishing portal. |
+| `Blog` | Classic | Collaboration | `CLASSIC` | BLOG#0, the classic blog. |
+| `Project Site` | Classic | Collaboration | `CLASSIC` | PROJECTSITE#0, the classic project site. |
+| `Community Site` | Classic | Collaboration | `CLASSIC` | COMMUNITY#0, the classic community site. |
+| `Community Portal` | Classic | Collaboration | `CLASSIC` | COMMUNITYPORTAL#0, the classic community portal. |
+| `Team Site - SharePoint Online configuration` | Classic | Collaboration | `CLASSIC` | EHS#1, the classic team site of the SharePoint Online configuration. |
+| `Document Center` | Classic | Content | `CLASSIC` | BDR#0, the classic document center. |
+| `Records Center` | Classic | Content | `CLASSIC` | OFFILE#1, the classic records center. |
+| `Team Site` | TeamSite |  | `REVIEW-TEAM-SITE` | STS#0 is a classic team site; STS#3 is a modern team site without a Microsoft 365 group. The report gives the same label to both. |
+| `Enterprise Search Center` | Special |  | `REVIEW-SPECIAL-TEMPLATE` | SRCHCEN#0, the classic search center: it is part of the search of the tenant, not a site that a team owns. |
+| `Basic Search Center` | Special |  | `REVIEW-SPECIAL-TEMPLATE` | SRCHCENTERLITE#0, the classic basic search center. |
+| `Project Web App Site` | Special |  | `REVIEW-SPECIAL-TEMPLATE` | PWA#0, a Project Online site: it follows the end of life of Project Online, not the one of the classic sites. |
+| `Video Portal` | Special |  | `REVIEW-SPECIAL-TEMPLATE` | The classic video portal of Office 365 Video. |
+| `Group` | Modern |  | `SKIP-MODERN` | GROUP#0, a modern team site connected to a Microsoft 365 group. |
+| `Team Channel` | Modern |  | `SKIP-MODERN` | TEAMCHANNEL#0 and #1, the site of a private or shared channel of Teams. |
+| `Site Page Publishing` | Modern |  | `SKIP-MODERN` | SITEPAGEPUBLISHING#0, a modern communication site. |
+| `Video Channel / Knowledge Magazine` | Modern |  | `SKIP-MODERN` | A modern topic or video site. |
+| `PointPublishing Personal` | Modern |  | `SKIP-MODERN` | A modern personal publishing site (Sway, Stream and the like). |
+| `Tenant Admin Site` | System |  | `SKIP-SYSTEM` | TENANTADMIN#0, the site of the SharePoint admin center. |
+| `App Catalog Site` | System |  | `SKIP-SYSTEM` | APPCATALOG#0, the app catalog: it holds the apps of the tenant and cannot be retired. |
+| `My Site Host` | System |  | `SKIP-SYSTEM` | SPSMSITEHOST#0, the host of the personal sites. |
+| `Compliance Policy Center` | System |  | `SKIP-SYSTEM` | POLICYCTR#0, the site of the compliance policies. |
+| `eDiscovery` | System |  | `SKIP-SYSTEM` | EDISC#0, an eDiscovery center. |
+| `SharePoint Online Tenant Fundamental Site` | System |  | `SKIP-SYSTEM` | A site that the service creates for the tenant. |
+| `Content Type Hub` | System |  | `SKIP-SYSTEM` | CONTENTTYPEHUB#0, the site that publishes the content types of the tenant. |
+| `Redirect Site` | System |  | `SKIP-SYSTEM` | REDIRECTSITE#0, a site that redirects to another address. |
+
+## What the kinds mean
+
+- **Classic:** a site that runs on a classic experience. It is kept in the inventory.
+- **Modern:** a modern site. It is left out.
+- **System:** a site of the service, that a tenant has once and that nobody retires (the admin site, the app catalog, the My Site host...). It is never kept, never listed for an action, and never mailed about.
+- **TeamSite:** the label `Team Site` does not say whether the site is a classic team site or a modern one without a Microsoft 365 group. A person looks at it.
+- **Special:** a known template that is neither plainly classic nor plainly modern. A person decides.

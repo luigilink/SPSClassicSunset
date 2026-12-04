@@ -7,7 +7,7 @@ This page records the main decisions behind SPSClassicSunset and the facts they 
 | D1 | Name, license, versions | Public, MIT, 0.x pre-releases until a real run is validated |
 | D2 | Architecture and settings | One script, one common module, settings in a `.psd1` file |
 | D3 | Inventory source | The usage reports of Microsoft 365, not a loop over every site |
-| D4 | Enrichment | Owners and activity only for the classic sites that the inventory keeps |
+| D4 | Classic sites and enrichment | A catalog of the template labels decides what is classic; owners and activity only for the sites that are kept |
 | D5 | Who decides | A person reviews the list and the mailing before anything is sent |
 | D6 | Tests and CI | Offline Pester 6 tests, Windows and Linux CI |
 
@@ -38,7 +38,17 @@ This page records the main decisions behind SPSClassicSunset and the facts they 
 - **The structure is strict and the encoding is tolerant.** A quote that is never closed, text after a closing quote, a row that is cut short or that has a value too many, a value under a column that has no name and two columns with the same name stop the tool and name the file and the line, because a row that is dropped or shifted is a site that is lost. The names of the columns are compared one character at a time, and a header that looks like a column that is wanted without being spelled like it (a soft hyphen, a zero-width space, a non-breaking space) stops the tool and shows the hidden character. The encoding is the one that Excel writes: UTF-8 with or without a byte order mark, UTF-16, and Windows-1252 for a file without a mark that is not UTF-8. A byte that does not fit after a byte order mark is a damage, and stops the tool: a replaced character would change a web address.
 - **Cells are typed without the culture.** Dates are ISO 8601 (the reports of Microsoft 365 write `2026-10-26`); any other format must be named in `CsvDateFormats`, because a day and a month swapped would change how long a site has been inactive. Flags are `True` and `False`, or the words of a spreadsheet in its own language (`VRAI`, `WAHR`...). Counts and sizes are whole numbers written with digits only: a size that a spreadsheet rewrote as `1,07E+12` is refused. A site ID that is empty, is not a GUID or is all zeros (what a report that conceals the names shows) is read as empty; refusing such a report is the job of the checks that come after the reading.
 
-## D4 - Enrichment
+## D4 - Classic sites and enrichment
+
+- **What is classic is decided by a table, not by a rule.** The report gives the template of the root web of each site as a label in English (the `Root Web Template` column). The module holds a table of these labels (`Get-SPSSunsetTemplateCatalog`) and what each one means: classic (with its family), modern, a site of the service, the ambiguous `Team Site`, or special. The Verdicts page of the wiki is generated from the table, and a test fails when it is out of date.
+- **Classic is wider than publishing.** The classic wiki and the publishing sites (family Publishing) are what Microsoft is retiring first, and the other classic sites (family Collaboration: blog, project site, community; family Content: document center, records center) are kept in the inventory too, with their family, so that a person can choose the order.
+- **The sites of the service are never kept.** The app catalog, the admin site, the My Site host, the compliance policy center, the eDiscovery centers and the like are `SKIP-SYSTEM`: they cannot be retired, so the tool never lists them for an action and never mails about them.
+- **A label is never guessed.** A label that is not in the table gives `REVIEW-UNKNOWN-TEMPLATE`, and the tool names it in a warning, so that the table is completed. A deleted site is `SKIP-DELETED`, whatever its template. A site always has a verdict.
+- **`Team Site` is a question, not an answer.** The report gives the same label to a classic team site (`STS#0`) and to a modern team site without a Microsoft 365 group (`STS#3`), so these sites are `REVIEW-TEAM-SITE`. A later feature settles them through the tenant, for these sites only.
+- **Special templates are for a person.** The search centers, the Project Online sites and the classic video portal are not plainly classic or modern, and follow another end of life, or none: `REVIEW-SPECIAL-TEMPLATE`.
+- The labels are compared one character at a time, whatever the case and the culture (`OrdinalIgnoreCase`): a label with a hidden character is not the label that it looks like, and is unknown.
+
+### Enrichment
 
 - The report finds the classic sites; owners and last activity are read only for those sites, so the cost follows the number of classic sites and not the size of the tenant.
 - The **Active sites** page of the SharePoint admin center can be filtered on classic sites and exported: it is an alternative entry point for the list of classic sites.
